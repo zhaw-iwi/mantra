@@ -18,18 +18,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git://github.com/codeboardio/mantra.git"
+    "url": "git://github.com/zhaw-iwi/mantra.git"
   },
   "dependencies": {
-    "express": "^4.17.1",
-    "http-proxy": "1.11.1",
-    "body-parser": "^1.19.0",
-    "mkdirp": "0.5.0",
-    "bluebird": "2.9.34",
-    "request": "^2.88.0",
-    "winston": "1.0.1",
-    "websocket": "^1.0.30",
-    "lodash": "^4.17.15"
+    "express": "^5.3.0",
+    "http-proxy": "^1.18.1"
+  },
+  "engines": {
+    "node": ">=24"
   },
   "license": "MIT"
 }

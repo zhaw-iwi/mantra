@@ -1,0 +1,7 @@
+# NodeJS dependencies
+node_modules
+
+# Environment variables
+.env
+.env.*
+!.env.example
