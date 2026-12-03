@@ -3,9 +3,8 @@
 var path = require('path'),
   _ = require('lodash');
 
-
 function requiredProcessEnv(name) {
-  if(!process.env[name]) {
+  if (!process.env[name]) {
     throw new Error('You must set the ' + name + ' environment variable');
   }
   return process.env[name];
@@ -21,17 +20,14 @@ function stringToBool(aString) {
   return aString && aString.toLowerCase() === 'true';
 }
 
-
 /**
  * Function to convert a string into a number.
  * @param aString {string} the string to convert to a number.
  * @returns {number} returns a number if aNumber is valid, otherwise returns null
  */
 function stringToNumber(aNumber) {
-  if (!aNumber)
-    return null;
-  else
-    return parseInt(aNumber, 10);
+  if (!aNumber) return null;
+  else return parseInt(aNumber, 10);
 }
 
 // All configurations will extend these options
@@ -49,7 +45,7 @@ var all = {
   serverPort: process.env.PORT || 9090,
 
   // listenHost is used to specify which calls the application listens on
-  listenHost: process.env.LISTEN_HOST || '0.0.0.0',
+  listenHost: process.env.LISTEN_HOST || '127.0.0.1',
 
   // Name of the mantra server
   // should be a unique identifier for the case of multiple mantra instances running on the same machine
@@ -65,14 +61,18 @@ var all = {
   // configuration of the Docker Remote API
   docker: {
     // the Url of the Docker Remote API
-    hostIP: process.env.DockerHostUrl || "127.0.0.1",
+    hostIP: process.env.DockerHostUrl || '127.0.0.1',
     // the port of the Docker Remote API
-    hostPort: process.env.DockerHostPort || "4243",
+    hostPort: process.env.DockerHostPort || '4243',
 
     // set the ulimit for number of processes that a container can run
     // (Note: nproc limit is shared between all containers running with the same user)
     ulimitNProcSoft: process.env.DockerUlimitNProcSoft || 1024,
-    ulimitNProcHard: process.env.DockerUlimitNProcHard || 1536
+    ulimitNProcHard: process.env.DockerUlimitNProcHard || 1536,
+
+    // limits per container (memory in bytes, without swap)
+    memoryLimit: stringToNumber(process.env.DockerMemoryLimit) || 512 * 1024 * 1024,
+    pidsLimit: stringToNumber(process.env.DockerPidsLimit) || 256,
   },
 
   cookie: {
@@ -80,12 +80,11 @@ var all = {
     setCookie: stringToBool(process.env.COOKIE_SET) || true,
 
     // the name of the cookie
-    name: process.env.COOKIE_NAME || 'CoboMantraId'
+    name: process.env.COOKIE_NAME || 'CoboMantraId',
   },
 
   // configuration for monitor functionality
   monitor: {
-
     // monitor the Docker event stream and kill any container that shows up in an (event type: die) event
     removeDeadContainers: stringToBool(process.env.MONITOR_REMOVE_DEAD_CONTAINER) || false,
 
@@ -94,14 +93,10 @@ var all = {
     // the interval (secs) in which to check the number of processes in each container
     maxNumOfProcessesInterval: stringToNumber(process.env.MONITOR_MAX_NPROC_INTERVAL) || 15,
     // the max. number of processes allowed to run in a container
-    maxNumOfProcessesLimit: stringToNumber(process.env.MONITOR_MAX_NPROC_LIMIT) || 100
-  }
-
+    maxNumOfProcessesLimit: stringToNumber(process.env.MONITOR_MAX_NPROC_LIMIT) || 100,
+  },
 };
-
 
 // Export the config object based on the NODE_ENV
 // ==============================================
-module.exports = _.merge(
-  all,
-  require('./' + (process.env.NODE_ENV || 'development') + '.js') || {});
+module.exports = _.merge(all, require('./' + (process.env.NODE_ENV || 'development') + '.js') || {});

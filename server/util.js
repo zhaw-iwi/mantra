@@ -4,8 +4,6 @@
  * Utility functions for Mantra.
  */
 
-
-
 var CONST = require('./config/const.js'),
   config = require('./config/env'),
   path = require('path'),
@@ -14,16 +12,14 @@ var CONST = require('./config/const.js'),
   fs = Promise.promisifyAll(require('fs')),
   mkdirp = Promise.promisify(require('mkdirp').mkdirp);
 
-
 // fs.exists can't be promisified automatically; this is a workaround (see also: https://github.com/petkaantonov/bluebird/issues/418)
 fs.existsAsync = function (aPath) {
   return new Promise(function (resolve, reject) {
-    fs.exists(aPath, function(aExists) {
+    fs.exists(aPath, function (aExists) {
       resolve(aExists);
     });
   });
 };
-
 
 /**
  * Returns true if aAction represents the "compile" action.
@@ -34,7 +30,6 @@ fs.existsAsync = function (aPath) {
 var isActionCompile = function (aAction) {
   return CONST.ACTION.COMPILE === aAction;
 };
-
 
 /**
  * Returns true if aAction represents the "run" action.
@@ -57,7 +52,6 @@ var isActionCompileAndRun = function (aAction) {
   return CONST.ACTION.COMPILE_AND_RUN === aAction;
 };
 
-
 /**
  * Returns true if aAction represents the "test" action.
  * Note: you should sanitize aAction before calling this function.
@@ -68,7 +62,6 @@ var isActionTest = function (aAction) {
   return CONST.ACTION.TEST === aAction;
 };
 
-
 /**
  * Checks if a given action is supported by Mantra.
  * Note: you should sanitize aAction before calling this function.
@@ -77,19 +70,17 @@ var isActionTest = function (aAction) {
  * @private
  */
 var isSupportedAction = function (aAction) {
-
   var isValidAction = false;
 
-  for(var property in CONST.ACTION) {
-    if(CONST.ACTION.hasOwnProperty(property)) {
-      if(CONST.ACTION[property] === aAction) {
+  for (var property in CONST.ACTION) {
+    if (CONST.ACTION.hasOwnProperty(property)) {
+      if (CONST.ACTION[property] === aAction) {
         isValidAction = true;
       }
     }
   }
   return isValidAction;
 };
-
 
 /**
  * Returns a list of all actions supported by Mantra
@@ -99,14 +90,13 @@ var isSupportedAction = function (aAction) {
 var getListOfValidActions = function () {
   var actions = '';
 
-  for(var property in CONST.ACTION) {
-    if(CONST.ACTION.hasOwnProperty(property)) {
+  for (var property in CONST.ACTION) {
+    if (CONST.ACTION.hasOwnProperty(property)) {
       actions += ' ' + CONST.ACTION[property];
     }
   }
   return actions.trim();
 };
-
 
 /**
  * Give an action String, the function returns
@@ -118,21 +108,16 @@ var getSanitizedAction = function getSanitizedAction(aAction) {
   return aAction.trim().toLowerCase();
 };
 
-
 /**
  * Returns a string that represents a random id.
  * @returns {String} a random id
  */
 var getRandomId = function () {
-  var id = '';
-  for (var i = 0; i < 5; i++) {
-    id = id + Math.random().toString(36).substring(5);
-  }
+  var id = require('crypto').randomBytes(16).toString('hex');
 
   // add server name here; server name should be unique, e.g. "m0" for mantra0 instance
   return config.serverName + id;
 };
-
 
 /**
  * Returns a promise that shows if a MantraId is valid, i.e. it exists on the file system and is not
@@ -141,33 +126,29 @@ var getRandomId = function () {
  * @returns {bluebird} Promise that always resolves to true or false, true if aMantraId is valid
  */
 var isValidMantraId = function (aMantraId) {
-
-  if (!aMantraId) {
-    // check for null etc.
+  if (!aMantraId || !/^[\w-]+$/.test(aMantraId)) {
+    // check for null, '.', '..', paths etc.
     return new Promise.resolve(false);
-  }
-  else {
+  } else {
     var fullPathOfMantraId = path.join(config.mantraPath, aMantraId);
 
-    return fs.existsAsync(fullPathOfMantraId)
+    return fs
+      .existsAsync(fullPathOfMantraId)
       .then(function (aExists) {
-
         if (aExists) {
           return fs.statAsync(fullPathOfMantraId);
-        }
-        else {
+        } else {
           // jump into the catch block
           return Promise.reject('Invalid MantraId');
         }
       })
       .then(function (stats) {
-
         // the mantraId folder exists but we must check that it's not too old yet
         var idStillFresh = false;
 
         if (stats && stats.mtime) {
           var now = new Date();
-          var seconds = (Math.abs(now - stats.mtime) / 1000); // number of seconds since last modified
+          var seconds = Math.abs(now - stats.mtime) / 1000; // number of seconds since last modified
           if (seconds <= config.maxLifeTimeForMantraId) {
             idStillFresh = true;
           }
@@ -181,38 +162,31 @@ var isValidMantraId = function (aMantraId) {
   }
 };
 
-
 // Recursive implementation of a while loop that runs until a valid MantraId was generated.
 var promiseWhile = function promiseWhile(aFnToCreateANewMantraId, aFnToTestIfMantraIdIsValid) {
-
   var newMantraId = aFnToCreateANewMantraId();
 
-  return aFnToTestIfMantraIdIsValid(newMantraId)
-    .then(function(isValid) {
-      if (!isValid) {
-        return Promise.resolve(newMantraId);
-      }
-      else {
-        return promiseWhile(aFnToCreateANewMantraId, aFnToTestIfMantraIdIsValid);
-      }
-    });
+  return aFnToTestIfMantraIdIsValid(newMantraId).then(function (isValid) {
+    if (!isValid) {
+      return Promise.resolve(newMantraId);
+    } else {
+      return promiseWhile(aFnToCreateANewMantraId, aFnToTestIfMantraIdIsValid);
+    }
+  });
 };
-
 
 /**
  *
  * @param req the request object (needed to access the request params)
  */
 var getNewMantraId = function () {
-
   // Run a promise-while loop that generates new mantraId's until we have a valid new MantraId.
   // A new MantraId might be invalid if a folder with the same name already exists.
   // Changes of that a small, so in most cases with loop will only run a single iteration.
-  return promiseWhile(getRandomId, isValidMantraId).then(function(newMantraId) {
+  return promiseWhile(getRandomId, isValidMantraId).then(function (newMantraId) {
     return newMantraId;
   });
 };
-
 
 /**
  * Takes an array of files and returns a string with all the filenames
@@ -223,7 +197,6 @@ var getNewMantraId = function () {
  * @returns {string} single string that contains all matching filenames
  */
 var getListOfFilenames = function (aFiles, aFileExtension) {
-
   var strOfFilenames = '';
 
   if (aFiles) {
@@ -238,7 +211,6 @@ var getListOfFilenames = function (aFiles, aFileExtension) {
   return strOfFilenames.trim();
 };
 
-
 /**
  * Takes an array of files and returns a JSON object that represents the
  * codeboard.json file.
@@ -246,9 +218,8 @@ var getListOfFilenames = function (aFiles, aFileExtension) {
  * @param {string} [aCodeboardConfigName=codeboard.json] optional name of the config file, default is 'codeboard.json'
  * @returns {Object} the codeboard.json object; null if the config can not be found
  */
-var getCodeboardConfigObject = function(aFiles, aCodeboardConfigName) {
-
-  if(!(aCodeboardConfigName)){
+var getCodeboardConfigObject = function (aFiles, aCodeboardConfigName) {
+  if (!aCodeboardConfigName) {
     aCodeboardConfigName = 'codeboard.json';
   }
 
@@ -258,14 +229,13 @@ var getCodeboardConfigObject = function(aFiles, aCodeboardConfigName) {
     return parts[parts.length - 1];
   };
 
-
   // variable to return the config object
   var configObject = null;
 
   // iterate over all files and find the file that matches the config filename
   if (aFiles) {
     for (var i = 0; i < aFiles.length; i++) {
-      if(aCodeboardConfigName === getFileNameFromPathName(aFiles[i].filename)){
+      if (aCodeboardConfigName === getFileNameFromPathName(aFiles[i].filename)) {
         configObject = aFiles[i];
       }
     }
@@ -274,7 +244,6 @@ var getCodeboardConfigObject = function(aFiles, aCodeboardConfigName) {
   // return the config object
   return configObject;
 };
-
 
 /**
  * Get the codeboard.json file from disk. It should be stored under the Root
@@ -285,20 +254,20 @@ var getCodeboardConfigObject = function(aFiles, aCodeboardConfigName) {
  * @param {string} aMantraId a valid mantraId
  * @returns {bluebird} a Promise that resolves to the Cobo Config object (a rejected Promise)
  */
-var getCodeboardConfigObjectFromDisk = function(aMantraId) {
+var getCodeboardConfigObjectFromDisk = function (aMantraId) {
   var coboFilePath = path.join(config.mantraPath, aMantraId, 'Root', 'codeboard.json');
   logger.debug('util.getCodeboardConfigObjectFromDisk: using file path: ' + coboFilePath);
 
-  return fs.readFileAsync(coboFilePath)
-    .then(function(file){
+  return fs
+    .readFileAsync(coboFilePath)
+    .then(function (file) {
       return JSON.parse(file.toString());
     })
-    .catch(function(err) {
+    .catch(function (err) {
       logger.warn('util.js Error: can not find codeboard.json file on disk for given MantraId');
       return Promise.reject();
     });
 };
-
 
 /**
  * Writes an array of files 'aFiles' to disk at the location of 'aPath'. If needed folders
@@ -308,15 +277,12 @@ var getCodeboardConfigObjectFromDisk = function(aMantraId) {
  * @returns {bluebird} a Promise that resolves once all files have been written successfully.
  */
 var writeFilesToDisk = function (aFiles, aPath) {
-
   /* the promises is an array of promises */
   var promises = [];
 
   for (var i = 0; i < aFiles.length; i++) {
-
     // create a new promise for the creation of the file
     var p = new Promise(function (resolve, reject) {
-
       var filename = aFiles[i].filename;
       var content = aFiles[i].content;
 
@@ -325,26 +291,49 @@ var writeFilesToDisk = function (aFiles, aPath) {
       // the path of directories, without the filename
       var dirPathOfFile = path.dirname(filePath);
 
+      // files must stay inside the project folder
+      if (path.relative(aPath, filePath).split(path.sep)[0] === '..') {
+        logger.error('utiljs.writeFilesToDisk: Invalid filename: ' + filename);
+        return reject();
+      }
 
       fs.existsAsync(dirPathOfFile)
-        .then(function(exists) {
-
-          if(!exists) {
+        .then(function (exists) {
+          if (!exists) {
             return mkdirp(dirPathOfFile);
-          }
-          else {
+          } else {
             // we returns an "empty" promise that immediately resolves; allows us to follow the then-chain
             return Promise.resolve();
           }
-
         })
-        .then(function() {
+        .then(function () {
+          // the folder is writable from inside the container, so it may contain symlinks
+          return Promise.all([fs.realpathAsync(aPath), fs.realpathAsync(dirPathOfFile)]);
+        })
+        .then(function (realPaths) {
+          if (realPaths[1] !== realPaths[0] && realPaths[1].indexOf(realPaths[0] + path.sep) !== 0) {
+            return Promise.reject('Folder outside the project folder: ' + filename);
+          }
+
+          // replace a symlinked file instead of writing through it
+          return fs.lstatAsync(filePath).then(
+            function (stats) {
+              if (stats.isSymbolicLink()) {
+                return fs.unlinkAsync(filePath);
+              }
+            },
+            function () {
+              // the file doesn't exist yet
+            },
+          );
+        })
+        .then(function () {
           // write the file
-          return fs.writeFile(filePath, content, "utf8", function(err) {
-             resolve();
+          return fs.writeFile(filePath, content, 'utf8', function (err) {
+            resolve();
           });
         })
-        .catch(function(err) {
+        .catch(function (err) {
           logger.error('utiljs.writeFilesToDisk: Error writing file: ' + err);
           reject();
         });
@@ -363,8 +352,7 @@ var writeFilesToDisk = function (aFiles, aPath) {
  * @param aLibraryExtension
  * @returns {string}
  */
-var getListOfExternalLibraries = function(aListOfLibraries, aLibraryExtension) {
-
+var getListOfExternalLibraries = function (aListOfLibraries, aLibraryExtension) {
   var strOfLibraries = '';
 
   if (aListOfLibraries.length) {
@@ -372,14 +360,13 @@ var getListOfExternalLibraries = function(aListOfLibraries, aLibraryExtension) {
       var libraryName = aListOfLibraries[i];
       if (libraryName.indexOf(aLibraryExtension, libraryName.length - aLibraryExtension.length) !== -1) {
         var librarySourcePath = path.join(config.librariesContainerDest, libraryName);
-        strOfLibraries += ((i === 0) ? '' : ':') + librarySourcePath;
+        strOfLibraries += (i === 0 ? '' : ':') + librarySourcePath;
       }
     }
   }
 
   return strOfLibraries.trim();
 };
-
 
 module.exports = {
   isActionCompile: isActionCompile,
@@ -396,5 +383,5 @@ module.exports = {
   getListOfExternalLibraries: getListOfExternalLibraries,
   getCodeboardConfigObject: getCodeboardConfigObject,
   getCodeboardConfigObjectFromDisk: getCodeboardConfigObjectFromDisk,
-  writeFilesToDisk: writeFilesToDisk
+  writeFilesToDisk: writeFilesToDisk,
 };

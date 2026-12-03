@@ -5,15 +5,13 @@
  *
  */
 
-"use strict";
-
+'use strict';
 
 var config = require('../config/env/index'),
   logger = require('winston'),
   Promise = require('bluebird'),
   request = Promise.promisify(require('request')),
   WebSocketClient = require('websocket').client;
-
 
 /**
  * Function to create a new container.
@@ -27,13 +25,13 @@ var config = require('../config/env/index'),
  * while creating the container.
  */
 var createContainer = function createContainer(aContainerImage, aCommand, aWorkingDir, aStreamIO, aTimeoutSettings) {
-
   // determine the timeout parameters that we need as arguments for the cobo-exec.sh script
   var timeoutCPUArg = aTimeoutSettings.cpu;
   var timeoutSessionArg = aStreamIO ? aTimeoutSettings.session : aTimeoutSettings.sessionNoStream;
 
   // create a string with the arguments for the cobo-exec.sh script
-  var cmdArgs = '\'' + aCommand + '\' ' + timeoutCPUArg + ' ' + timeoutSessionArg;
+  // a quote in the command must not end the argument, otherwise the limits of cobo-exec.sh are bypassed
+  var cmdArgs = "'" + aCommand.replace(/'/g, "'\\''") + "' " + timeoutCPUArg + ' ' + timeoutSessionArg;
 
   logger.debug('dockerjs.createContainer: creating container with cmdArgs: ' + cmdArgs);
 
@@ -43,7 +41,7 @@ var createContainer = function createContainer(aContainerImage, aCommand, aWorki
     AttachStdin: true,
     AttachStdout: true,
     AttachStderr: true,
-    Cmd: ['sh', '-c', 'bash /home/mantra/cobo-exec.sh '+ cmdArgs +'; exit'], // use exit because otherwise "sh" will "run forever"
+    Cmd: ['sh', '-c', 'bash /home/mantra/cobo-exec.sh ' + cmdArgs + '; exit'], // use exit because otherwise "sh" will "run forever"
     Image: aContainerImage,
     WorkingDir: aWorkingDir,
     OpenStdin: true,
@@ -51,11 +49,14 @@ var createContainer = function createContainer(aContainerImage, aCommand, aWorki
     NetworkDisabled: true,
     HostConfig: {
       Binds: [
-          aWorkingDir + ':' + aWorkingDir,
-          config.librariesHostSource + ':' + config.librariesContainerDest
+        aWorkingDir + ':' + aWorkingDir,
+        config.librariesHostSource + ':' + config.librariesContainerDest + ':ro',
       ],
-      Ulimits: [{Name: 'nproc', Soft: config.docker.ulimitNProcSoft, Hard: config.docker.ulimitNProcHard}]
-    }
+      Memory: config.docker.memoryLimit,
+      MemorySwap: config.docker.memoryLimit,
+      PidsLimit: config.docker.pidsLimit,
+      Ulimits: [{ Name: 'nproc', Soft: config.docker.ulimitNProcSoft, Hard: config.docker.ulimitNProcHard }],
+    },
   };
 
   // in development, when using Mac, we want to run the docker with root user
@@ -69,37 +70,33 @@ var createContainer = function createContainer(aContainerImage, aCommand, aWorki
     payload.User = 'mantra';
   }
 
-
   // the settings for the request we send to the Docker API
   var options = {
     url: 'http://' + config.docker.hostIP + ':' + config.docker.hostPort + '/containers/create',
     json: payload,
-    method: 'POST'
+    method: 'POST',
   };
 
   logger.debug(options);
 
   return request(options)
-    .spread(function(response, body) {
-
+    .spread(function (response, body) {
       // if everything is ok, we return the containerId and possible Docker warnings
-      if(response.statusCode === 201) {
-
+      if (response.statusCode === 201) {
         var successResult = {
           containerId: body.Id,
           warnings: body.warnings,
           statusCode: 201,
-          msg: 'Creating new container - Docker API says: No error.'
+          msg: 'Creating new container - Docker API says: No error.',
         };
 
         // return a (implicit) Promise
         return successResult;
-      }
-      else {
+      } else {
         // Docker API replied with some error; create an error response accordingly
         var errResult = {
           statusCode: response.statusCode,
-          msg: 'Error creating new container - Docker API returned an error with unknown statusCode.'
+          msg: 'Error creating new container - Docker API returned an error with unknown statusCode.',
         };
 
         // update the errResult with a msg that reflects the statusCode
@@ -108,7 +105,8 @@ var createContainer = function createContainer(aContainerImage, aCommand, aWorki
             errResult.msg = 'Error creating new container - Docker API says: No such container.';
             break;
           case 406:
-            errResult.msg = 'Error creating new container - Docker API says: Impossible to attach (container not running).';
+            errResult.msg =
+              'Error creating new container - Docker API says: Impossible to attach (container not running).';
             break;
           case 500:
             errResult.msg = 'Error creating new container - Docker API says: Server error.';
@@ -119,19 +117,17 @@ var createContainer = function createContainer(aContainerImage, aCommand, aWorki
         return Promise.reject(errResult);
       }
     })
-    .catch(function(err) {
-
+    .catch(function (err) {
       console.log(err);
 
       var errResult = {
         statusCode: 500,
-        msg: 'Unknown error creating new container. Make sure the Docker demon is running.'
+        msg: 'Unknown error creating new container. Make sure the Docker demon is running.',
       };
 
       return Promise.reject(errResult);
     });
 };
-
 
 /**
  * Function to start a container
@@ -139,23 +135,19 @@ var createContainer = function createContainer(aContainerImage, aCommand, aWorki
  * @returns {bluebird} Promise
  */
 var startContainer = function (aContainerId) {
-
   // the settings for the request we send to the Docker API
   var options = {
     url: 'http://' + config.docker.hostIP + ':' + config.docker.hostPort + '/containers/' + aContainerId + '/start',
-    method: 'POST'
+    method: 'POST',
   };
 
-
   return request(options)
-    .spread(function(response, body) {
-
+    .spread(function (response, body) {
       // if the container was started or is already running, we return a success-Object
-      if(response.statusCode === 204 || response.statusCode === 304) {
-
+      if (response.statusCode === 204 || response.statusCode === 304) {
         var successResult = {
           statusCode: response.statusCode,
-          msg: 'Starting a container - Docker API successfully returned with unknown statusCode.'
+          msg: 'Starting a container - Docker API successfully returned with unknown statusCode.',
         };
 
         switch (response.statusCode) {
@@ -163,18 +155,16 @@ var startContainer = function (aContainerId) {
             successResult.msg = 'Starting a container - Docker API says: No error.';
             break;
           case 304:
-            successResult.msg = 'Starting a container - Docker API says: Container already started.'
+            successResult.msg = 'Starting a container - Docker API says: Container already started.';
             break;
         }
 
         return successResult;
-      }
-      else {
-
+      } else {
         // got some error code that's not a success code; create errResult object to return
         var errResult = {
           statusCode: response.statusCode,
-          msg: 'Starting a container - Docker API returned an error with unknown statusCode.'
+          msg: 'Starting a container - Docker API returned an error with unknown statusCode.',
         };
 
         switch (response.statusCode) {
@@ -189,17 +179,15 @@ var startContainer = function (aContainerId) {
         return Promise.reject(errResult);
       }
     })
-    .catch(function(err) {
-
+    .catch(function (err) {
       var errResult = {
         statusCode: 500,
-        msg: 'dockerjs.startContainer: Unknown error starting a container. Make sure the Docker demon is running.'
+        msg: 'dockerjs.startContainer: Unknown error starting a container. Make sure the Docker demon is running.',
       };
 
       return Promise.reject(errResult);
     });
 };
-
 
 /**
  * Stop a container
@@ -212,22 +200,19 @@ var startContainer = function (aContainerId) {
  * @returns {bluebird} Promise
  */
 var stopContainer = function (aContainerId, aWaitSecUntilKill) {
-
   // the settings for the request we send to the Docker API
   var options = {
     url: 'http://' + config.docker.hostIP + ':' + config.docker.hostPort + '/containers/' + aContainerId + '/stop?t=1',
-    method: 'POST'
+    method: 'POST',
   };
 
   return request(options)
-    .spread(function(response, body) {
-
+    .spread(function (response, body) {
       // if the container was started or is already running, we return a success-Object
-      if(response.statusCode === 204 || response.statusCode === 304) {
-
+      if (response.statusCode === 204 || response.statusCode === 304) {
         var successResult = {
           statusCode: response.statusCode,
-          msg: 'Stopping a container - Docker API successfully returned with unknown statusCode.'
+          msg: 'Stopping a container - Docker API successfully returned with unknown statusCode.',
         };
 
         switch (response.statusCode) {
@@ -235,18 +220,16 @@ var stopContainer = function (aContainerId, aWaitSecUntilKill) {
             successResult.msg = 'Stopping a container - Docker API says: No error.';
             break;
           case 304:
-            successResult.msg = 'Stopping a container - Docker API says: Container already stopped.'
+            successResult.msg = 'Stopping a container - Docker API says: Container already stopped.';
             break;
         }
 
         return successResult;
-      }
-      else {
-
+      } else {
         // got some error code that's not a success code; create errResult object to return
         var errResult = {
           statusCode: response.statusCode,
-          msg: 'Stopping a container - Docker API returned an error with unknown statusCode.'
+          msg: 'Stopping a container - Docker API returned an error with unknown statusCode.',
         };
 
         switch (response.statusCode) {
@@ -261,17 +244,15 @@ var stopContainer = function (aContainerId, aWaitSecUntilKill) {
         return Promise.reject(errResult);
       }
     })
-    .catch(function(err) {
-
+    .catch(function (err) {
       var errResult = {
         statusCode: 500,
-        msg: 'dockerjs.stopContainer: Unknown error stopping a container. Make sure the Docker demon is running.'
+        msg: 'dockerjs.stopContainer: Unknown error stopping a container. Make sure the Docker demon is running.',
       };
 
       return Promise.reject(errResult);
     });
 };
-
 
 /**
  * Removes the container with the given container id.
@@ -282,35 +263,38 @@ var stopContainer = function (aContainerId, aWaitSecUntilKill) {
  * while removing the container.
  */
 var removeContainer = function (aContainerId, aForceRemoval) {
-
   // check if aForceRemoval has been provided, otherwise set to false
   var lForceRemoval = aForceRemoval ? aForceRemoval : false;
 
   // the settings for the request we send to the Docker API
   var options = {
-    url: 'http://' + config.docker.hostIP + ':' + config.docker.hostPort + '/containers/' + aContainerId + '?force=' + lForceRemoval,
-    method: 'DELETE'
+    url:
+      'http://' +
+      config.docker.hostIP +
+      ':' +
+      config.docker.hostPort +
+      '/containers/' +
+      aContainerId +
+      '?force=' +
+      lForceRemoval,
+    method: 'DELETE',
   };
 
   return request(options)
-    .spread(function(response, body) {
-
+    .spread(function (response, body) {
       // if the container was removed, we return a success-Object
-      if(response.statusCode === 204) {
-
+      if (response.statusCode === 204) {
         var successResult = {
           statusCode: response.statusCode,
-          msg: 'Removing a container - Docker API says: no error.'
+          msg: 'Removing a container - Docker API says: no error.',
         };
 
         return successResult;
-      }
-      else {
-
+      } else {
         // got some error code that's not a success code; create errResult object to return
         var errResult = {
           statusCode: response.statusCode,
-          msg: 'Removing a container - Docker API returned an error with unknown statusCode.'
+          msg: 'Removing a container - Docker API returned an error with unknown statusCode.',
         };
 
         switch (response.statusCode) {
@@ -328,17 +312,15 @@ var removeContainer = function (aContainerId, aForceRemoval) {
         return Promise.reject(errResult);
       }
     })
-    .catch(function(err) {
-
+    .catch(function (err) {
       var errResult = {
         statusCode: 500,
-        msg: 'dockerjs.removeContainer: Unknown error removing a container. Make sure the Docker demon is running.'
+        msg: 'dockerjs.removeContainer: Unknown error removing a container. Make sure the Docker demon is running.',
       };
 
       return Promise.reject(errResult);
     });
 };
-
 
 /**
  * Attaches to a given container via Websocket. Start the containers and waits until the
@@ -353,26 +335,28 @@ var removeContainer = function (aContainerId, aForceRemoval) {
  * @returns {bluebird} Promise that resolves to a String which is the output of running the container. If an error
  * occurs, the the Promise is rejected and a String with an error message is returned.
  */
-var attachAndRunContainer = function attachAndRunContainer (aContainerId, inputs = []) {
-
+var attachAndRunContainer = function attachAndRunContainer(aContainerId, inputs = []) {
   return new Promise(function (resolve, reject) {
-
     // create a websocket client
     var wsClient = new WebSocketClient();
     // construct the Websocket Uri
-    var wsUri = 'ws://' + config.docker.hostIP + ':' + config.docker.hostPort + '/containers/' + aContainerId + '/attach/ws?logs=0&stream=1&stdout=1&stdin=1&stderr=1';
+    var wsUri =
+      'ws://' +
+      config.docker.hostIP +
+      ':' +
+      config.docker.hostPort +
+      '/containers/' +
+      aContainerId +
+      '/attach/ws?logs=0&stream=1&stdout=1&stdin=1&stderr=1';
 
     logger.debug('dockerjs.attachAndRunContainer: websocket uri: ' + wsUri);
 
-
-    wsClient.on('connect', function(connection) {
+    wsClient.on('connect', function (connection) {
       logger.debug('dockerjs.attachAndRunContainer: WebSocket client connected');
-
 
       // `timer` contains the timeoutId and `timeout` the seconds to wait before firing `sendInput`
       let timer = 0,
-          timeout = 1000; // todo what is an appropriate timeout?
-
+        timeout = 1000; // todo what is an appropriate timeout?
 
       // index of current input
       let inputIndex = 0;
@@ -386,7 +370,7 @@ var attachAndRunContainer = function attachAndRunContainer (aContainerId, inputs
       function sendInput() {
         if (connection.connected) {
           // get input for current line
-          let input = (typeof inputs[inputIndex] !== 'undefined') ? inputs[inputIndex] : "";
+          let input = typeof inputs[inputIndex] !== 'undefined' ? inputs[inputIndex] : '';
 
           // add line break at the end of the string
           input += '\n';
@@ -397,13 +381,10 @@ var attachAndRunContainer = function attachAndRunContainer (aContainerId, inputs
         }
       }
 
-
       // variable to store the messages that we receive through the Websocket
       var stdOutput = '';
 
-      connection.on('error', function(error) {
-
-
+      connection.on('error', function (error) {
         // *IMPORTANT*: We have a problem that sometimes the WebSocket closes with an error. However, it seems all output was generated fine.
         // Because we have race condition with monitoring containers and automatically killing them, we'll ignore the error for now
         // and *pretend* that things worked ok. This is a work-around until we have a better solution.
@@ -417,8 +398,7 @@ var attachAndRunContainer = function attachAndRunContainer (aContainerId, inputs
         // logger.warn('dockerjs.attachAndRunContainer: Websocket connection error: ' + error.toString() + '; Ignoring this error for now. Container output being returned is:\n' + stdOutput + '\n');
         resolve(stdOutput);
       });
-      connection.on('close', function() {
-
+      connection.on('close', function () {
         if (timer) {
           clearTimeout(timer);
           timer = 0;
@@ -427,8 +407,7 @@ var attachAndRunContainer = function attachAndRunContainer (aContainerId, inputs
         logger.debug('dockerjs.attachAndRunContainer: Websocket connection closed');
         resolve(stdOutput);
       });
-      connection.on('message', function(message) {
-
+      connection.on('message', function (message) {
         // reset timer on each message
         if (timer) {
           clearTimeout(timer);
@@ -441,32 +420,32 @@ var attachAndRunContainer = function attachAndRunContainer (aContainerId, inputs
         // check message type and convert to string (janick)
         if (message.type === 'utf8') {
           stdOutput += message.utf8Data;
-          console.log("Msg received " + message.utf8Data);
+          console.log('Msg received ' + message.utf8Data);
         } else if (message.type === 'binary') {
           stdOutput += message.binaryData;
-          console.log("Msg received " +  message.binaryData);
+          console.log('Msg received ' + message.binaryData);
         }
       });
 
       // start the container
       startContainer(aContainerId)
-        .then(function(successResult) {
+        .then(function (successResult) {
           logger.debug(successResult.statusCode + '; ' + successResult.msg);
         })
-        .catch(function(errorResult) {
+        .catch(function (errorResult) {
           logger.error(errorResult.statusCode + ';' + errorResult.msg);
         });
     });
 
-    wsClient.on('connectFailed', function(errorDescription) {
-
+    wsClient.on('connectFailed', function (errorDescription) {
       var l_errorDesc = 'error description not parsed yet';
 
       try {
         l_errorDesc = JSON.stringify(errorDescription);
-      }
-      catch(err) {
-        logger.error('dockerjs.attachAndRunContainer - connectFailed Event: could not JSON.stringify the errorDescription')
+      } catch (err) {
+        logger.error(
+          'dockerjs.attachAndRunContainer - connectFailed Event: could not JSON.stringify the errorDescription',
+        );
       }
 
       logger.error('dockerjs.attachAndRunContainer - connectFailed Event: ' + l_errorDesc);
@@ -481,7 +460,6 @@ var attachAndRunContainer = function attachAndRunContainer (aContainerId, inputs
   });
 };
 
-
 /**
  * Function that hooks into the Docker event stream.
  * Filters for the "die" event of containers and executes the callback aEventCallback for each such event.
@@ -492,17 +470,16 @@ var attachAndRunContainer = function attachAndRunContainer (aContainerId, inputs
  * @param {function(aContainerId)} aEventCallback a function that takes a containerId as argument. The function is called
  * when a "die" event was reported.
  */
-var monitorEvents = function(aNumReConnects, aMaxNumberReConnects, aEventCallback) {
-
+var monitorEvents = function (aNumReConnects, aMaxNumberReConnects, aEventCallback) {
   // the settings for the request we send to the Docker API
   // we filter to only receive events when containers die; then, we'll run aEventCallback to e.g. remove the container
   var options = {
-    url: 'http://' + config.docker.hostIP + ':' + config.docker.hostPort + '/events?filters={"event":["die"]}'
+    url: 'http://' + config.docker.hostIP + ':' + config.docker.hostPort + '/events?filters={"event":["die"]}',
   };
 
   // Function to reconnect to the event stream. Waits for 5 sec before trying a reconnect
-  var tryReconnect = function() {
-    setTimeout(function(){
+  var tryReconnect = function () {
+    setTimeout(function () {
       logger.warn('dockerjs.monitorEvents: Trying to reconnect to Docker event stream');
       monitorEvents(aNumReConnects + 1, aMaxNumberReConnects, aEventCallback);
     }, 5000);
@@ -511,11 +488,10 @@ var monitorEvents = function(aNumReConnects, aMaxNumberReConnects, aEventCallbac
   if (aNumReConnects < aMaxNumberReConnects) {
     request
       .get(options.url) // Note: in the following, we use request's capability to handle streaming
-      .on('response', function(response) {
+      .on('response', function (response) {
         logger.info('dockerjs.monitorEvents: connected to Docker event stream');
       })
-      .on('data', function(data) {
-
+      .on('data', function (data) {
         logger.debug('dockerjs.monitorEvents: Received event');
         logger.debug('dockerjs.monitorEvents: ' + data.toString());
 
@@ -525,33 +501,35 @@ var monitorEvents = function(aNumReConnects, aMaxNumberReConnects, aEventCallbac
           var eventData = JSON.parse(data.toString());
 
           // if we have event data and a container id, we call the callback with that id
-          if(eventData && eventData.id) {
+          if (eventData && eventData.id) {
             aEventCallback(eventData.id)
-              .then(function(response) {
+              .then(function (response) {
                 logger.debug('dockerjs.monitorEvent: event callback replied with status ' + response.statusCode);
               })
-              .catch(function(err) {
+              .catch(function (err) {
                 logger.error('dockerjs.monitorEvents: Error from Event Callback: ' + err.statusCode + ' - ' + err.msg);
               });
           }
-        } catch(err) {
+        } catch (err) {
           logger.err("dockerjs.monitorEvents: can't parse event data into JSON;" + err);
         }
-
       })
-      .on('end', function() {
-        logger.warn("dockerjs.monitorEvents: Connection ended.");
+      .on('end', function () {
+        logger.warn('dockerjs.monitorEvents: Connection ended.');
         tryReconnect();
-      }).on('error', function(err) {
+      })
+      .on('error', function (err) {
         logger.error('dockerjs.monitorEvents: Error occurred connection to the event stream: ' + err);
         tryReconnect();
       });
-
   } else {
-    logger.error("dockerjs.monitorEvents: Tried to reconnect to Docker Events for " + aMaxNumberReConnects + ' times. No success. Please check if Docker demon is running.');
+    logger.error(
+      'dockerjs.monitorEvents: Tried to reconnect to Docker Events for ' +
+        aMaxNumberReConnects +
+        ' times. No success. Please check if Docker demon is running.',
+    );
   }
 };
-
 
 /**
  * Function that checks all active containers for the number of processes they run.
@@ -559,81 +537,86 @@ var monitorEvents = function(aNumReConnects, aMaxNumberReConnects, aEventCallbac
  * @param {number} aMaxNProc maximum number of processes a container may have
  * @private
  */
-var _checkNProcPerContainer = function(aMaxNProc) {
-
+var _checkNProcPerContainer = function (aMaxNProc) {
   // Inner function that checks the nproc for one specific container
   // If the container aContainerId exceeds the aMaxNumOfProcs, the function will stop the container
   var checkContainer = function (aContainerId, aMaxNumOfProcs) {
-
     var options = {
       url: 'http://' + config.docker.hostIP + ':' + config.docker.hostPort + '/containers/' + aContainerId + '/top',
-      method: 'GET'
+      method: 'GET',
     };
 
-    request(options)
-      .spread(function(response, body) {
+    request(options).spread(function (response, body) {
+      if (response.statusCode == 200) {
+        var res = JSON.parse(body);
 
-        if(response.statusCode == 200) {
-          var res = JSON.parse(body);
+        logger.debug('dockerjs._checkNProcPerContainer: the processes in container ' + aContainerId);
+        logger.debug(JSON.stringify(res.Processes));
 
-          logger.debug('dockerjs._checkNProcPerContainer: the processes in container ' + aContainerId);
-          logger.debug(JSON.stringify(res.Processes));
+        if (res.Processes && res.Processes.length > aMaxNumOfProcs) {
+          logger.warn(
+            'dockerjs._checkNProcPerContainer: container ' +
+              aContainerId +
+              ' runs ' +
+              res.Processes.length +
+              ' processes, exceeding the limit of ' +
+              aMaxNProc +
+              '; will now stop it ' +
+              aContainerId,
+          );
 
-          if (res.Processes && res.Processes.length > aMaxNumOfProcs) {
-            logger.warn('dockerjs._checkNProcPerContainer: container ' + aContainerId + ' runs ' + res.Processes.length +
-            ' processes, exceeding the limit of ' + aMaxNProc + '; will now stop it ' + aContainerId);
-
-            // stop the container
-            stopContainer(aContainerId)
-              .then(function(successResult) {
-                logger.debug('dockerjs._checkNProcPerContainer.checkContainer: Stopped container with too many processes')
-              })
-              .catch(function(errorResult) {
-                logger.warn('dockerjs._checkNProcPerContainer.checkContainer: An error occured trying to stop a container');
-              });
-          }
+          // stop the container
+          stopContainer(aContainerId)
+            .then(function (successResult) {
+              logger.debug(
+                'dockerjs._checkNProcPerContainer.checkContainer: Stopped container with too many processes',
+              );
+            })
+            .catch(function (errorResult) {
+              logger.warn(
+                'dockerjs._checkNProcPerContainer.checkContainer: An error occured trying to stop a container',
+              );
+            });
         }
-        else {
-          // 404 -> no such container
-          // 500 -> server error
-          logger.warn('dockerjs._checkNProcPerContainer.checkContainer: tried to "top" a container ' +
-            'but Docker daemon responded with ' + response.statusCode + ' status code.')
-        }
-      });
+      } else {
+        // 404 -> no such container
+        // 500 -> server error
+        logger.warn(
+          'dockerjs._checkNProcPerContainer.checkContainer: tried to "top" a container ' +
+            'but Docker daemon responded with ' +
+            response.statusCode +
+            ' status code.',
+        );
+      }
+    });
   };
-
 
   // get a list of all running containers
   var options = {
     url: 'http://' + config.docker.hostIP + ':' + config.docker.hostPort + '/containers/json',
-    method: 'GET'
+    method: 'GET',
   };
 
   request(options)
-    .spread(function(response, body) {
-
+    .spread(function (response, body) {
       // if the container was removed, we return a success-Object
-      if(response.statusCode === 200) {
-
+      if (response.statusCode === 200) {
         var list = JSON.parse(body);
         // received an array with 0 or more containers
         logger.debug('dockerjs.monitorNProcPerContainer: received list of containers with length ' + list.length);
 
-        for(var i = 0; i < list.length; i++) {
+        for (var i = 0; i < list.length; i++) {
           logger.debug('dockerjs.monitorNProcPerContainer:' + list[i].Id);
           checkContainer(list[i].Id, aMaxNProc);
         }
-      }
-      else {
+      } else {
         logger.debug('dockerjs.monitorNProcPerContainer: no containers running');
       }
     })
-    .catch(function(err) {
+    .catch(function (err) {
       logger.error('dockerjs.monitorNProcPerContainer: error fetching list of all running containers');
     });
-
 };
-
 
 /**
  * Checks the number of processes that run in every active container.
@@ -643,12 +626,10 @@ var _checkNProcPerContainer = function(aMaxNProc) {
  * @param aMaxNProc {number} max number of processes allowed in a container
  */
 var monitorNProcPerContainer = function (aCheckingInterval, aMaxNProc) {
-
   _checkNProcPerContainer(aMaxNProc);
 
   setTimeout(monitorNProcPerContainer, aCheckingInterval * 1000, aCheckingInterval, aMaxNProc);
 };
-
 
 module.exports = {
   createContainer: createContainer,
@@ -657,5 +638,5 @@ module.exports = {
   removeContainer: removeContainer,
   attachAndRunContainer: attachAndRunContainer,
   monitorEvents: monitorEvents,
-  monitorNProcPerContainer: monitorNProcPerContainer
+  monitorNProcPerContainer: monitorNProcPerContainer,
 };
