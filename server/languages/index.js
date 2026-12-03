@@ -7,25 +7,24 @@
 var CONST = require('../config/const.js'),
   logger = require('winston');
 
-
 // Array that lists all supported languages and their property files
 var languages = [
   {
     name: CONST.LANGUAGE_NAME.JAVA,
-    propertyFile: 'java.js'
+    propertyFile: 'java.js',
   },
   {
     name: CONST.LANGUAGE_NAME.JAVA_JUNIT,
-    propertyFile: 'java-junit.js'
+    propertyFile: 'java-junit.js',
   },
   {
     name: CONST.LANGUAGE_NAME.PYTHON,
-    propertyFile: 'python.js'
+    propertyFile: 'python.js',
   },
   {
     name: CONST.LANGUAGE_NAME.PYTHON_UNIT_TEST,
-    propertyFile: 'python-unittest.js'
-  }
+    propertyFile: 'python-unittest.js',
+  },
 ];
 
 // object that we populate with properties that
@@ -33,32 +32,29 @@ var languageProperties = {};
 
 // we run this function to initiate the the languageProperties object
 // Note: the function call () after the declaration
-var initiatePropertyFiles = function() {
-  for(var i = 0; i < languages.length; i++) {
-
+var initiatePropertyFiles = (function () {
+  for (var i = 0; i < languages.length; i++) {
     // variable for the property file
     var prop = null;
 
     try {
       prop = require('./' + languages[i].propertyFile);
-    }
-    catch (err) {
+    } catch (err) {
       // TODO: use a logger here
-      logger.warn('languagejs.initiatePropertyFiles: property file for language ' + languages[i].name + ' was not found.');
+      logger.warn(
+        'languagejs.initiatePropertyFiles: property file for language ' + languages[i].name + ' was not found.',
+      );
     }
 
     if (prop) {
       languageProperties[languages[i].name] = prop;
     }
   }
-}();
+})();
 
-
-
-var isDynamicLanguage= function (aLangugae) {
+var isDynamicLanguage = function (aLangugae) {
   return languageProperties[aLangugae].isDynamicLanguage;
 };
-
 
 /**
  * Returns true if given language supports test action.
@@ -69,10 +65,8 @@ var isLanguageWithTestSupport = function (aLanguage) {
   return languageProperties[aLanguage].isLanguageWithTestSupport;
 };
 
-
 // Function returns true if aLanguage is a supported language
 var isLanguageSupported = function (aLanguage) {
-
   var lIsSupported = false;
 
   if (languageProperties[aLanguage]) {
@@ -81,7 +75,6 @@ var isLanguageSupported = function (aLanguage) {
 
   return lIsSupported;
 };
-
 
 /**
  * Returns a string that lists all the supported languages.
@@ -95,19 +88,15 @@ var getListOfValidLanguages = function () {
   return list.trim();
 };
 
-
 var getSanitizedLanguage = function (aLanguage) {
-
   var sanitzedLang = '';
   for (var i = 0; i < languages.length; i++) {
     if (aLanguage.trim().toLowerCase() === languages[i].name.trim().toLowerCase()) {
       sanitzedLang = languages[i].name;
     }
-
   }
   return sanitzedLang;
 };
-
 
 /**
  * Assumes: aLanguage is a valid language and has been sanitized
@@ -121,7 +110,6 @@ var getCommandForCompileAction = function (aLanguage, aCodeboardConfig, aFiles) 
   var props = languageProperties[aLanguage];
   return props.getCommandForCompileAction(aFiles, aCodeboardConfig);
 };
-
 
 /**
  * Assumes: aLanguage is a valid language and has been sanitized
@@ -147,7 +135,6 @@ var getCommandForCompileAndRunAction = function (aLanguage, aCodeboardConfig, aF
   return props.getCommandForCompileAndRunAction(aFiles, aCodeboardConfig);
 };
 
-
 /**
  * Returns the command for running a test action.
  *
@@ -161,7 +148,6 @@ var getCommandForTestAction = function (aLanguage, aCodeboardConfig, aFiles) {
   return props.getCommandForTestAction(aFiles, aCodeboardConfig);
 };
 
-
 /**
  * Returns 'true' is the given language requires a codeboard config (e.g. codeboard.json)
  * @param {String} aLanguage the programming language
@@ -171,7 +157,6 @@ var isCodeboardConfigRequired = function (aLanguage) {
   var props = languageProperties[aLanguage];
   return props.codeboardConfig.isRequired || false;
 };
-
 
 /**
  *
@@ -187,18 +172,16 @@ var hasCompilationErrors = function (aLanguage, aCompilerOutput) {
   return props.hasCompilationErrors(aCompilerOutput);
 };
 
-
 /**
  * Parses the test output for the given language.
  * @param aLanguage {String} the language
  * @param aTestOutput {String} the output that was generated running the test action
  * @returns {*|{compilationError, numTestsPassing, numTestsFailing}} an object with three properties
  */
-var parseTestOutput = function parseTestOutput (aLanguage, aTestOutput) {
+var parseTestOutput = function parseTestOutput(aLanguage, aTestOutput) {
   var props = languageProperties[aLanguage];
   return props.parseTestOutput(aTestOutput);
 };
-
 
 /**
  * Assumes: aLanguage is a valid language and has been sanitized
@@ -210,7 +193,6 @@ var getDockerImageName = function (aLanguage) {
   var props = languageProperties[aLanguage];
   return props.dockerImage;
 };
-
 
 /**
  * Assumes: aLanguage is a valid language and has been sanitized
@@ -235,5 +217,5 @@ module.exports = {
   parseTestOutput: parseTestOutput,
   getLanguageProperties: getLanguageProperties,
   isCodeboardConfigRequired: isCodeboardConfigRequired,
-  getDockerImageName: getDockerImageName
+  getDockerImageName: getDockerImageName,
 };

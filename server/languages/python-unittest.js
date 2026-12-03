@@ -9,9 +9,7 @@
 var util = require('../util.js'),
   CONST = require('../config/const.js');
 
-
 module.exports = {
-
   // name of the language
   name: CONST.LANGUAGE_NAME.PYTHON_UNIT_TEST,
 
@@ -48,13 +46,12 @@ module.exports = {
     isRequired: true,
 
     expectedProperties: [
-      "MainFileForRunning",
-      "DirectoryForSourceFiles",
-      "DirectoryForTestFiles",
-      "DirectoryForTestSubmissionFiles"
-    ]
+      'MainFileForRunning',
+      'DirectoryForSourceFiles',
+      'DirectoryForTestFiles',
+      'DirectoryForTestSubmissionFiles',
+    ],
   },
-
 
   /**
    * Function returns the command to run a project of this language.
@@ -65,7 +62,6 @@ module.exports = {
     return cmd;
   },
 
-
   /**
    * Function returns the command to compile a project of this language.
    * @param {file[]} aFiles array of source files
@@ -74,7 +70,6 @@ module.exports = {
   getCommandForCompileAction: function (aFiles, aCodeboardConfig) {
     return this.getCommandForRunAction(aCodeboardConfig);
   },
-
 
   /**
    * Function takes a compiler output as argument and returns "true" if that output
@@ -87,7 +82,6 @@ module.exports = {
     return false;
   },
 
-
   /**
    * Function takes a test output as argument and returns an object of structure
    * {compilationError:, numTestsPassing:, numTestsFailing:}
@@ -96,14 +90,12 @@ module.exports = {
    * @returns {Object} object representing the findings of parsing the aTestOutput
    */
   parseTestOutput: function (aTestOutput) {
-
     // TODO: implement real parsing here
 
     return {
       compilationError: false,
       numTestsPassing: -1,
-      numTestsFailing: -1
-    }
-  }
-
+      numTestsFailing: -1,
+    };
+  },
 };

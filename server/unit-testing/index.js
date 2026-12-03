@@ -5,24 +5,20 @@
 
 'use strict';
 
-
 var express = require('express'),
-    path = require('path'),
-    fs = require('fs'),
-    bodyParser = require('body-parser'),
-    Promise = require('bluebird');
-
+  path = require('path'),
+  fs = require('fs'),
+  bodyParser = require('body-parser'),
+  Promise = require('bluebird');
 
 var app = express();
 app.use(bodyParser());
 
-
 var javaCtrl = require('./testingRunnerJava.js'),
-    pythonCtrl = require('./testingRunnerPython.js'),
-    mantraConfig = require('./config/config.js'),
-    mantraUtilCtrl = require('./util.js'),
-    haskellCtrl = require('./testingRunnerHaskell.js');
-
+  pythonCtrl = require('./testingRunnerPython.js'),
+  mantraConfig = require('./config/config.js'),
+  mantraUtilCtrl = require('./util.js'),
+  haskellCtrl = require('./testingRunnerHaskell.js');
 
 /**
  * Compiles and runs the JUnit test of a Java project
@@ -33,11 +29,10 @@ var javaCtrl = require('./testingRunnerJava.js'),
  *
  */
 app.post('/java', function (req, res) {
-    //console.log('request Java for Kali');
-    generateIdAndCopyFiles(req)
-        .then(function (id) {
-            javaCtrl.testProject(id, req, res);
-        });
+  //console.log('request Java for Kali');
+  generateIdAndCopyFiles(req).then(function (id) {
+    javaCtrl.testProject(id, req, res);
+  });
 });
 
 /**
@@ -49,17 +44,14 @@ app.post('/java', function (req, res) {
  *
  */
 app.post('/python', function (req, res) {
-    //console.log('request Python for Kali');
-    generateIdAndCopyFiles(req)
-        .then(function (id) {
-            pythonCtrl.testProject(id, req, res);
-        });
+  //console.log('request Python for Kali');
+  generateIdAndCopyFiles(req).then(function (id) {
+    pythonCtrl.testProject(id, req, res);
+  });
 });
-
 
 // note :: Der Funktionsumfang von `generateIdAndCopyFiles` sollte durch mantra abgedeckt sein. Die Übernahme von Kali
 //      :: zielt also primär auf die Funktion `language.testProject()`.
-
 
 /**
  * Generates a new Id creating the folder where to store the files, and then stores
@@ -69,25 +61,22 @@ app.post('/python', function (req, res) {
  * @returns {Promise (id)}
  */
 function generateIdAndCopyFiles(req) {
-    return new Promise(function (resolve, reject) {
-        var path = req.body.path;
-        var files = req.body.files;
-        var testFiles = req.body.testFiles;
-        mantraUtilCtrl.generateId(path, function (id) {
-            //console.log('Generated ID ' + id);
-            if (id != undefined) {
-                var dstPath = mantraConfig.mantraPath + id + '/';
-                mantraUtilCtrl.copyFiles(files, dstPath)
-                    .then(function () {
-                        mantraUtilCtrl.copyFiles(testFiles, dstPath)
-                            .then(function () {
-                                resolve(id);
-                            });
-                    });
-            }
+  return new Promise(function (resolve, reject) {
+    var path = req.body.path;
+    var files = req.body.files;
+    var testFiles = req.body.testFiles;
+    mantraUtilCtrl.generateId(path, function (id) {
+      //console.log('Generated ID ' + id);
+      if (id != undefined) {
+        var dstPath = mantraConfig.mantraPath + id + '/';
+        mantraUtilCtrl.copyFiles(files, dstPath).then(function () {
+          mantraUtilCtrl.copyFiles(testFiles, dstPath).then(function () {
+            resolve(id);
+          });
         });
+      }
     });
+  });
 }
-
 
 module.exports = app;

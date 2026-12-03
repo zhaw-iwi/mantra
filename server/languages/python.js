@@ -9,9 +9,7 @@
 var util = require('../util.js'),
   CONST = require('../config/const.js');
 
-
 module.exports = {
-
   // name of the language
   name: CONST.LANGUAGE_NAME.PYTHON,
 
@@ -46,11 +44,8 @@ module.exports = {
   codeboardConfig: {
     isRequired: true,
 
-    expectedProperties: [
-      "MainFileForRunning"
-    ]
+    expectedProperties: ['MainFileForRunning'],
   },
-
 
   /**
    * Function returns the command to run a project of this language.
@@ -61,7 +56,6 @@ module.exports = {
     return cmd;
   },
 
-
   /**
    * Function returns the command to compile a project of this language.
    * @param {file[]} aFiles array of source files
@@ -70,7 +64,6 @@ module.exports = {
   getCommandForCompileAction: function (aFiles, aCodeboardConfig) {
     return this.getCommandForRunAction(aCodeboardConfig);
   },
-
 
   /**
    * Function takes a compiler output as argument and returns "true" if that output
@@ -81,5 +74,5 @@ module.exports = {
    */
   hasCompilationErrors: function (aCompilerOutput) {
     return false;
-  }
+  },
 };

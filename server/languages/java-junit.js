@@ -10,7 +10,6 @@ var util = require('../util.js'),
   CONST = require('../config/const.js');
 
 module.exports = {
-
   // name of the language
   name: CONST.LANGUAGE_NAME.JAVA_JUNIT,
 
@@ -47,15 +46,14 @@ module.exports = {
     isRequired: true,
 
     expectedProperties: [
-      "MainClassForRunning",
-      "ClassPath",
-      "DirectoryForClassFiles",
-      "DirectoryForSourceFiles",
-      "DirectoryForTestFiles",
-      "DirectoryForTestSubmissionFiles"
-    ]
+      'MainClassForRunning',
+      'ClassPath',
+      'DirectoryForClassFiles',
+      'DirectoryForSourceFiles',
+      'DirectoryForTestFiles',
+      'DirectoryForTestSubmissionFiles',
+    ],
   },
-
 
   /**
    * Function returns the command to run a project of this language.
@@ -66,24 +64,28 @@ module.exports = {
     return cmd;
   },
 
-
   /**
    * Function returns the command to compile a project of this language.
    * @param {file[]} aFiles array of source files
    * @param {object} aCodeboardConfig the codeboardConfig object
    */
   getCommandForCompileAction: function (aFiles, aCodeboardConfig) {
-
     // Note: we need to create the folder for the class files because the -d option of javac doesn't create it
     // automatically. Using the mkdir -p, the folder will only be created if it doesn't already exist.
     var createFolderCmd = 'mkdir -p ' + aCodeboardConfig.DirectoryForClassFiles;
 
     var listOfFilenames = util.getListOfFilenames(aFiles, this.filenameExtension);
-    var compileCmd = 'javac -cp "' + aCodeboardConfig.ClassPath + '" -d "' + aCodeboardConfig.DirectoryForClassFiles + '" ' + listOfFilenames + ' && echo "Compilation successful"';
+    var compileCmd =
+      'javac -cp "' +
+      aCodeboardConfig.ClassPath +
+      '" -d "' +
+      aCodeboardConfig.DirectoryForClassFiles +
+      '" ' +
+      listOfFilenames +
+      ' && echo "Compilation successful"';
 
     return createFolderCmd + ';' + compileCmd;
   },
-
 
   /**
    * Function takes a compiler output as argument and returns "true" if that output
@@ -95,13 +97,16 @@ module.exports = {
   hasCompilationErrors: function (aCompilerOutput) {
     var hasErrors = true;
 
-    if (aCompilerOutput === '' || aCompilerOutput === '\n' || aCompilerOutput.indexOf("Compilation successful") !== -1) {
+    if (
+      aCompilerOutput === '' ||
+      aCompilerOutput === '\n' ||
+      aCompilerOutput.indexOf('Compilation successful') !== -1
+    ) {
       hasErrors = false;
     }
 
     return hasErrors;
   },
-
 
   /**
    * Function takes a test output as argument and returns an object of structure
@@ -111,13 +116,12 @@ module.exports = {
    * @returns {Object} object representing the findings of parsing the aTestOutput
    */
   parseTestOutput: function (aTestOutput) {
-
     // TODO: implement real parsing here
 
     return {
       compilationError: false,
       numTestsPassing: -1,
-      numTestsFailing: -1
-    }
-  }
+      numTestsFailing: -1,
+    };
+  },
 };

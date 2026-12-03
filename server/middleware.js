@@ -6,7 +6,6 @@
 
 'use strict';
 
-
 var languages = require('./languages/index.js'),
   docker = require('./docker/docker.js'),
   util = require('./util.js'),
@@ -15,7 +14,6 @@ var languages = require('./languages/index.js'),
   path = require('path'),
   CONST = require('./config/const.js'),
   WebSocketClient = require('websocket').client;
-
 
 /**
  * Adds a object named "mantra" to the req object.
@@ -27,11 +25,10 @@ var languages = require('./languages/index.js'),
 var createMantraReqObject = function (req, res, next) {
   req.mantra = {
     // by default the streaming option is enabled
-    stream: true
+    stream: true,
   };
   next();
 };
-
 
 /**
  * Checks if the request has one of the supported actions.
@@ -41,7 +38,6 @@ var createMantraReqObject = function (req, res, next) {
  * @param next next
  */
 var verifyAction = function (req, res, next) {
-
   // get the action property of the payload
   var lAction = req.body.action;
 
@@ -50,13 +46,13 @@ var verifyAction = function (req, res, next) {
   }
 
   // check the action
-  if (!(lAction) || !(util.isSupportedAction(lAction))){
-    res.status(400).json(
-      {msg:
+  if (!lAction || !util.isSupportedAction(lAction)) {
+    res.status(400).json({
+      msg:
         'Invalid action. ' +
         'Make sure to provide a valid action as part of the payload. Valid actions are: ' +
-        util.getListOfValidActions()
-      });
+        util.getListOfValidActions(),
+    });
   } else {
     // store the sanitized action in the mantra object of the request
     req.mantra.action = lAction;
@@ -65,36 +61,29 @@ var verifyAction = function (req, res, next) {
   }
 };
 
-
 var verifyActionIsRunElseNR = function verifyActionIsRun(req, res, next) {
-
   if (util.isActionRun(req.mantra.action)) {
     next();
-  }
-  else {
+  } else {
     next('route');
   }
 };
 
-
-var verifyActionIsCompileElseNR = function verifyActionIsCompile (req, res, next) {
+var verifyActionIsCompileElseNR = function verifyActionIsCompile(req, res, next) {
   if (util.isActionCompile(req.mantra.action)) {
     next();
-  }
-  else {
+  } else {
     next('route');
   }
 };
 
-var verifyActionIsCompileAndRunElseNR = function verifyActionIsCompileAndRun (req, res, next) {
+var verifyActionIsCompileAndRunElseNR = function verifyActionIsCompileAndRun(req, res, next) {
   if (util.isActionCompileAndRun(req.mantra.action)) {
     next();
-  }
-  else {
+  } else {
     next('route');
   }
 };
-
 
 /**
  * Verifies that the action on the request object is a "test" action;
@@ -104,16 +93,11 @@ var verifyActionIsCompileAndRunElseNR = function verifyActionIsCompileAndRun (re
  * @param res
  * @param next
  */
-var verifyActionIsTest = function verifyActionIsTest (req, res, next) {
+var verifyActionIsTest = function verifyActionIsTest(req, res, next) {
   if (util.isActionTest(req.mantra.action)) {
     next();
-  }
-  else {
-    res.status(400).json(
-      {msg:
-      'Invalid action. ' +
-      'Make sure to provide a "test" action as part of the payload.'
-      });
+  } else {
+    res.status(400).json({ msg: 'Invalid action. ' + 'Make sure to provide a "test" action as part of the payload.' });
   }
 };
 
@@ -126,29 +110,27 @@ var verifyActionIsTest = function verifyActionIsTest (req, res, next) {
  * @param next next
  */
 var verifyLanguage = function (req, res, next) {
-
   // get the action property of the payload
   var lLanguage = req.body.language;
 
   // sanitize language
-  if(lLanguage) {
+  if (lLanguage) {
     lLanguage = languages.getSanitizedLanguage(lLanguage);
   }
 
   // check the language
-  if (!(lLanguage) || !(languages.isLanguageSupported(lLanguage))){
-    res.status(400).json(
-      {msg:
-      'Invalid language. ' +
-      'Make sure to provide a valid language as part of the payload. Valid languages are: ' +
-      languages.getListOfValidLanguages()
-      });
+  if (!lLanguage || !languages.isLanguageSupported(lLanguage)) {
+    res.status(400).json({
+      msg:
+        'Invalid language. ' +
+        'Make sure to provide a valid language as part of the payload. Valid languages are: ' +
+        languages.getListOfValidLanguages(),
+    });
   } else {
     req.mantra.language = lLanguage;
     next();
   }
 };
-
 
 /**
  * Middleware function to check if a language has support for the "test" action.
@@ -157,19 +139,15 @@ var verifyLanguage = function (req, res, next) {
  * @param res
  * @param next
  */
-var verifyLanguageSupportsTestAction = function verifyLanguageSupportsTestAction (req, res, next) {
-
+var verifyLanguageSupportsTestAction = function verifyLanguageSupportsTestAction(req, res, next) {
   if (req.mantra && req.mantra.language && languages.isLanguageWithTestSupport(req.mantra.language)) {
     next();
   } else {
-    res.status(400).json(
-      {msg:
-      'Invalid language for "test" action. ' +
-      'Make sure to provide a language which supports testing.'
-      });
+    res.status(400).json({
+      msg: 'Invalid language for "test" action. ' + 'Make sure to provide a language which supports testing.',
+    });
   }
 };
-
 
 /**
  * Middleware function to get the codeboard config object (usually in the form of a codeboard.json).
@@ -178,8 +156,7 @@ var verifyLanguageSupportsTestAction = function verifyLanguageSupportsTestAction
  * @param res response
  * @param next next
  */
-var verifyConfig = function verifyConfig (req, res, next) {
-
+var verifyConfig = function verifyConfig(req, res, next) {
   // TODO: verify that the config object is okay, according to the language files
   // this assumes we already checked that the language is valid (should be at req.mantra.language)
 
@@ -187,24 +164,22 @@ var verifyConfig = function verifyConfig (req, res, next) {
   // For now, we try to extract it, but in the future, we can remove this code and simply take it
   // from the payload
 
-
   var coboConfig = '';
 
-  if(languages.isCodeboardConfigRequired(req.mantra.language)) {
-
+  if (languages.isCodeboardConfigRequired(req.mantra.language)) {
     // yes, a config is required, so we need to extract it
 
-    if(req.body && req.body.files) {
-
+    if (req.body && req.body.files) {
       // extract it from the payload
 
       coboConfig = util.getCodeboardConfigObject(req.body.files);
 
-      if(coboConfig === null) {
+      if (coboConfig === null) {
         logger.debug('middlewarejs.verifyConfig: can not find coboConfig file');
-        res.status(400).json({msg: 'The provided files are missing the Codeboard configuration file (codeboard.json).'});
-      }
-      else {
+        res
+          .status(400)
+          .json({ msg: 'The provided files are missing the Codeboard configuration file (codeboard.json).' });
+      } else {
         logger.debug('middlewarejs.verifyConfig: found coboConfig, printing the coboConfig content:');
         logger.debug(coboConfig);
 
@@ -212,45 +187,44 @@ var verifyConfig = function verifyConfig (req, res, next) {
         try {
           req.mantra.codeboardConfig = JSON.parse(coboConfig.content);
           next();
-        } catch(err) {
+        } catch (err) {
           logger.debug('middlewarejs.verifyConfig: can not JSON.parse the coboConfig');
-          res.status(400).json({msg: 'The provided Codeboard configuration (codeboard.json) violates the JSON format.'});
+          res
+            .status(400)
+            .json({ msg: 'The provided Codeboard configuration (codeboard.json) violates the JSON format.' });
         }
       }
-    }
-    else if (req.params.mantraId) {
-
+    } else if (req.params.mantraId) {
       // extract it from disk (the mantraId folder)
 
-      util.isValidMantraId(req.params.mantraId)
-        .then(function(isValid) {
-          if (isValid) {
-
-            util.getCodeboardConfigObjectFromDisk(req.params.mantraId)
-              .then(function(aCodeboardConfig) {
-                req.mantra.codeboardConfig = aCodeboardConfig;
-                next();
-              })
-              .catch(function(err) {
-                // could not read the coboConfig from disk
-                res.status(500).json({msg: 'Can not find codeboard.json stored on disk but need it'})
-              });
-          }
-          else {
-            res.status(404).json({
-              msg: 'The id ' + req.params.mantraId + ' is not valid. Try compiling your project and then execute this request again.'
+      util.isValidMantraId(req.params.mantraId).then(function (isValid) {
+        if (isValid) {
+          util
+            .getCodeboardConfigObjectFromDisk(req.params.mantraId)
+            .then(function (aCodeboardConfig) {
+              req.mantra.codeboardConfig = aCodeboardConfig;
+              next();
+            })
+            .catch(function (err) {
+              // could not read the coboConfig from disk
+              res.status(500).json({ msg: 'Can not find codeboard.json stored on disk but need it' });
             });
-          }
-        });
+        } else {
+          res.status(404).json({
+            msg:
+              'The id ' +
+              req.params.mantraId +
+              ' is not valid. Try compiling your project and then execute this request again.',
+          });
+        }
+      });
     }
-  }
-  else {
+  } else {
     // no config is required, so we just continue on
     req.mantra.codeboardConfig = coboConfig; // empty string
     next();
   }
 };
-
 
 /**
  * Middleware function to check if the request payload has an array files[].
@@ -259,17 +233,16 @@ var verifyConfig = function verifyConfig (req, res, next) {
  * @param res response
  * @param next next
  */
-var verifyFiles = function verifyFiles (req, res, next) {
+var verifyFiles = function verifyFiles(req, res, next) {
   if (req.body && req.body.files && Array.isArray(req.body.files)) {
     req.mantra.files = req.body.files;
     next();
-  }
-  else {
-    res.status(400).json({msg: 'Request does not contain valid files. Make sure to send an array of files as' +
-    'part of the payload.'});
+  } else {
+    res.status(400).json({
+      msg: 'Request does not contain valid files. Make sure to send an array of files as' + 'part of the payload.',
+    });
   }
 };
-
 
 /**
  * Middleware function to check if the request payload has an array testFiles[].
@@ -278,17 +251,18 @@ var verifyFiles = function verifyFiles (req, res, next) {
  * @param res response
  * @param next next
  */
-var verifyTestFiles = function verifyTestFiles (req, res, next) {
+var verifyTestFiles = function verifyTestFiles(req, res, next) {
   if (req.body && req.body.files && Array.isArray(req.body.testFiles)) {
     req.mantra.testFiles = req.body.testFiles;
     next();
-  }
-  else {
-    res.status(400).json({msg: 'Request does not contain valid test files. Make sure to send an array of test files as' +
-    'part of the payload.'});
+  } else {
+    res.status(400).json({
+      msg:
+        'Request does not contain valid test files. Make sure to send an array of test files as' +
+        'part of the payload.',
+    });
   }
 };
-
 
 /**
  * Middleware function to check if a Urls :mantraId is valid.
@@ -298,24 +272,20 @@ var verifyTestFiles = function verifyTestFiles (req, res, next) {
  * @param res
  * @param next
  */
-var verifyMantraId = function(req, res, next) {
-
+var verifyMantraId = function (req, res, next) {
   var mantraId = req.params.mantraId;
 
-  util.isValidMantraId(mantraId).then(function(isValid) {
-
-    if(isValid) {
+  util.isValidMantraId(mantraId).then(function (isValid) {
+    if (isValid) {
       req.mantra.mantraId = mantraId;
       next();
-    }
-    else {
+    } else {
       res.status(404).json({
-        msg: 'The id ' + mantraId + ' is not valid. Try compiling your project and then execute this request again.'
+        msg: 'The id ' + mantraId + ' is not valid. Try compiling your project and then execute this request again.',
       });
     }
   });
 };
-
 
 /**
  * Middleware function to write files to disk.
@@ -329,33 +299,32 @@ var verifyMantraId = function(req, res, next) {
  * @param res response
  * @param next next
  */
-var writeFilesToDisk = function(req, res, next) {
-
+var writeFilesToDisk = function (req, res, next) {
   var lFiles = req.mantra.files;
   var lMantraId = req.params.mantraId;
 
-  util.isValidMantraId(lMantraId).then(function(isValid) {
+  util
+    .isValidMantraId(lMantraId)
+    .then(function (isValid) {
       if (isValid) {
         return lMantraId;
-      }
-      else {
+      } else {
         return util.getNewMantraId();
       }
     })
-    .then(function(mantraId) {
+    .then(function (mantraId) {
       // make the mantraId available for other middleware
       req.mantra.mantraId = mantraId;
       return util.writeFilesToDisk(lFiles, path.join(config.mantraPath, mantraId));
     })
-    .then(function() {
+    .then(function () {
       next();
     })
-    .catch(function(err) {
+    .catch(function (err) {
       logger.error('middlewarejs.writeFilesToDisk: Error writing files: ' + err);
-      res.status(500).json({msg: 'Error while storing your files. Please try again.'});
+      res.status(500).json({ msg: 'Error while storing your files. Please try again.' });
     });
 };
-
 
 /**
  * Middleware function to write test files to disk.
@@ -369,32 +338,31 @@ var writeFilesToDisk = function(req, res, next) {
  * @param res response
  * @param next next
  */
-var writeTestFilesToDisk = function writeTestFilesToDisk (req, res, next) {
-
+var writeTestFilesToDisk = function writeTestFilesToDisk(req, res, next) {
   var lTestFiles = req.mantra.testFiles;
   var lMantraId = req.mantra.mantraId;
 
-  util.isValidMantraId(lMantraId).then(function(isValid) {
-    if (isValid) {
-      return lMantraId;
-    }
-    else {
-      return Promise.reject('Invalid MantraId');
-    }
-  })
-    .then(function() {
+  util
+    .isValidMantraId(lMantraId)
+    .then(function (isValid) {
+      if (isValid) {
+        return lMantraId;
+      } else {
+        return Promise.reject('Invalid MantraId');
+      }
+    })
+    .then(function () {
       // store the testFiles to disk
       return util.writeFilesToDisk(lTestFiles, path.join(config.mantraPath, lMantraId));
     })
-    .then(function() {
+    .then(function () {
       next();
     })
-    .catch(function(err) {
+    .catch(function (err) {
       logger.error('middlewarejs.writeTestFilesToDisk: Error writing test files: ' + err);
-      res.status(500).json({msg: 'Error while storing your test files. Please try again.'});
+      res.status(500).json({ msg: 'Error while storing your test files. Please try again.' });
     });
 };
-
 
 /**
  * Assumes: req.mantra.language is set
@@ -402,10 +370,13 @@ var writeTestFilesToDisk = function writeTestFilesToDisk (req, res, next) {
  * @param res response
  * @param next next
  */
-var getCmdForCompileAction = function getCmdForCompileAction (req, res, next) {
-
-  if(req.mantra.action === 'compileandrun') {
-    var cmd = languages.getCommandForCompileAndRunAction(req.mantra.language, req.mantra.codeboardConfig, req.mantra.files);
+var getCmdForCompileAction = function getCmdForCompileAction(req, res, next) {
+  if (req.mantra.action === 'compileandrun') {
+    var cmd = languages.getCommandForCompileAndRunAction(
+      req.mantra.language,
+      req.mantra.codeboardConfig,
+      req.mantra.files,
+    );
   } else {
     var cmd = languages.getCommandForCompileAction(req.mantra.language, req.mantra.codeboardConfig, req.mantra.files);
   }
@@ -413,17 +384,15 @@ var getCmdForCompileAction = function getCmdForCompileAction (req, res, next) {
   next();
 };
 
-
 /**
  *
  * @param req request
  * @param res response
  * @param next next
  */
-var getCmdForRunAction = function getCmdForRunAction (req, res, next) {
+var getCmdForRunAction = function getCmdForRunAction(req, res, next) {
   req.mantra.command = languages.getCommandForRunAction(req.mantra.language, req.mantra.codeboardConfig);
   next();
-
 };
 
 /**
@@ -433,11 +402,14 @@ var getCmdForRunAction = function getCmdForRunAction (req, res, next) {
  * @param res response
  * @param next next
  */
-var getCmdForCompileAndRunAction = function getCmdForCompileAndRunAction (req, res, next) {
-  req.mantra.command = languages.getCommandForCompileAndRunAction(req.mantra.language, req.mantra.codeboardConfig, req.mantra.files);
+var getCmdForCompileAndRunAction = function getCmdForCompileAndRunAction(req, res, next) {
+  req.mantra.command = languages.getCommandForCompileAndRunAction(
+    req.mantra.language,
+    req.mantra.codeboardConfig,
+    req.mantra.files,
+  );
   next();
 };
-
 
 /**
  * Returns the command for a test action.
@@ -450,11 +422,15 @@ var getCmdForCompileAndRunAction = function getCmdForCompileAndRunAction (req, r
  * @param res
  * @param next
  */
-var getCmdForTestAction = function getCmdForTestAction (req, res, next) {
-  req.mantra.command = languages.getCommandForTestAction(req.mantra.language, req.mantra.codeboardConfig, req.mantra.files, req.mantra.testFiles);
+var getCmdForTestAction = function getCmdForTestAction(req, res, next) {
+  req.mantra.command = languages.getCommandForTestAction(
+    req.mantra.language,
+    req.mantra.codeboardConfig,
+    req.mantra.files,
+    req.mantra.testFiles,
+  );
   next();
 };
-
 
 /**
  * Middleware function to set a header 'Set-Cookie' with the name
@@ -467,16 +443,14 @@ var getCmdForTestAction = function getCmdForTestAction (req, res, next) {
  * @param res response
  * @param next next
  */
-var setCookie = function setCookie (req, res, next) {
+var setCookie = function setCookie(req, res, next) {
   if (config.cookie.setCookie) {
     res.cookie(config.cookie.name, req.mantra.mantraId);
   }
   next();
 };
 
-
-var createContainer = function createContainer (req, res, next) {
-
+var createContainer = function createContainer(req, res, next) {
   var imageName = languages.getLanguageProperties(req.mantra.language).dockerImage;
   var timeoutSettings = languages.getLanguageProperties(req.mantra.language).timeoutSettings;
 
@@ -484,26 +458,24 @@ var createContainer = function createContainer (req, res, next) {
   var mantraDir = path.join(config.mantraPath, req.mantra.mantraId, relativeDir);
 
   // check if the container's IO should be streamed via Websocket (if not we must attach to the container on the server)
-  req.mantra.stream = (req.body.stream == undefined || req.body.stream);
+  req.mantra.stream = req.body.stream == undefined || req.body.stream;
 
   logger.debug('middlewarejs.createContainer: Streaming option: ' + req.mantra.stream);
 
-  docker.createContainer(imageName, req.mantra.command, mantraDir, req.mantra.stream, timeoutSettings)
-    .then(function(successResult) {
-
+  docker
+    .createContainer(imageName, req.mantra.command, mantraDir, req.mantra.stream, timeoutSettings)
+    .then(function (successResult) {
       // add the details about the Websocket Url and the Url to start the container on the mantra object
       req.mantra.containerId = successResult.containerId;
 
       // call next middleware
       next();
-
     })
-    .catch(function(errResult) {
+    .catch(function (errResult) {
       // something went wrong trying to create the container
-      res.status(errResult.statusCode).json({msg: errResult.msg});
+      res.status(errResult.statusCode).json({ msg: errResult.msg });
     });
 };
-
 
 /**
  * Assumes: the :mantraId has been validated and is available at req.mantra.mantraId
@@ -511,23 +483,22 @@ var createContainer = function createContainer (req, res, next) {
  * @param res
  * @param next
  */
-var startContainer = function startContainer (req, res, next) {
-
+var startContainer = function startContainer(req, res, next) {
   // get the mantraId from the mantra object, it was processed in mw.verifyMantraId
   var mantraId = req.mantra.mantraId;
   // get the containerId form the Url
   var containerId = req.params.containerId;
 
   // start the container
-  docker.startContainer(containerId)
-    .then(function(successResult) {
-      res.status(successResult.statusCode).json({msg: successResult.msg});
+  docker
+    .startContainer(containerId)
+    .then(function (successResult) {
+      res.status(successResult.statusCode).json({ msg: successResult.msg });
     })
-    .catch(function(errResult) {
-      res.status(errResult.statusCode).json({msg: errResult.msg});
+    .catch(function (errResult) {
+      res.status(errResult.statusCode).json({ msg: errResult.msg });
     });
 };
-
 
 /**
  * Assumes: the :mantraId has been validated and is available at req.mantra.mantraId
@@ -535,21 +506,20 @@ var startContainer = function startContainer (req, res, next) {
  * @param res
  * @param next
  */
-var stopContainer = function stopContainer (req, res, next) {
-
+var stopContainer = function stopContainer(req, res, next) {
   // get the containerId form the Url
   var containerId = req.params.containerId;
 
   // start the container
-  docker.stopContainer(containerId)
-    .then(function(successResult) {
-      res.status(successResult.statusCode).json({msg: successResult.msg});
+  docker
+    .stopContainer(containerId)
+    .then(function (successResult) {
+      res.status(successResult.statusCode).json({ msg: successResult.msg });
     })
-    .catch(function(errResult) {
-      res.status(errResult.statusCode).json({msg: errResult.msg});
+    .catch(function (errResult) {
+      res.status(errResult.statusCode).json({ msg: errResult.msg });
     });
 };
-
 
 /**
  * A middleware function to handle the "stream" option of a mantra request.
@@ -560,18 +530,16 @@ var stopContainer = function stopContainer (req, res, next) {
  * @param res
  * @param next
  */
-var handleStreamOption = function handleStreamOption (req, res, next) {
-
-  if (!(req.mantra.stream)) {
-
-    docker.attachAndRunContainer(req.mantra.containerId, req.body.input)
+var handleStreamOption = function handleStreamOption(req, res, next) {
+  if (!req.mantra.stream) {
+    docker
+      .attachAndRunContainer(req.mantra.containerId, req.body.input)
       .then(function (stdOutput) {
-
         var resultPayload = {
           id: req.mantra.mantraId,
           output: stdOutput,
           outputArray: stdOutput, // todo hier Funktion aufrufen, die den Output in einzelne Fehler aufteilt :: languages.hasCompilationErrors(req.mantra.language, stdOutput);
-          stream: false
+          stream: false,
         };
 
         // if the action was compile, the result should have property "compilationError"
@@ -583,47 +551,70 @@ var handleStreamOption = function handleStreamOption (req, res, next) {
       })
       .catch(function (err) {
         logger.error(err);
-        res.status(500).json({msg: 'Error while trying to attach and run the container.'});
+        res.status(500).json({ msg: 'Error while trying to attach and run the container.' });
       });
-  }
-  else {
+  } else {
     // send response that contains tha WS Url and start Url
     res.status(201).json({
       id: req.mantra.mantraId,
       stream: {
-        url: 'ws://' + config.serverIP + ':' + config.serverPort + '/containers/' + req.mantra.containerId + '/attach/ws?stream=1&stdin=1&stdout=1&stderr=1',
+        url:
+          'ws://' +
+          config.serverIP +
+          ':' +
+          config.serverPort +
+          '/containers/' +
+          req.mantra.containerId +
+          '/attach/ws?stream=1&stdin=1&stdout=1&stderr=1',
         protocol: 'ws:',
         method: 'GET',
         hostname: config.serverIP,
         host: config.serverIP + ':' + config.serverPort,
         port: config.serverPort,
         pathname: '/containers/' + req.mantra.containerId + '/attach/ws',
-        search: '?stream=1&stdin=1&stdout=1&stderr=1'
+        search: '?stream=1&stdin=1&stdout=1&stderr=1',
       },
       start: {
-        url: 'http://' + config.serverIP + ':' + config.serverPort + '/' + req.mantra.mantraId + '/' + req.mantra.containerId + '/start',
+        url:
+          'http://' +
+          config.serverIP +
+          ':' +
+          config.serverPort +
+          '/' +
+          req.mantra.mantraId +
+          '/' +
+          req.mantra.containerId +
+          '/start',
         protocol: 'http:',
         method: 'POST',
         hostname: config.serverIP,
         host: config.serverIP + ':' + config.serverPort,
         port: config.serverPort,
         pathname: '/' + req.mantra.mantraId + '/' + req.mantra.containerId + '/start',
-        search: ''
+        search: '',
       },
       stop: {
-        url: 'http://' + config.serverIP + ':' + config.serverPort + '/' + req.mantra.mantraId + '/' + req.mantra.containerId + '/stop',
+        url:
+          'http://' +
+          config.serverIP +
+          ':' +
+          config.serverPort +
+          '/' +
+          req.mantra.mantraId +
+          '/' +
+          req.mantra.containerId +
+          '/stop',
         protocol: 'http:',
         method: 'POST',
         hostname: config.serverIP,
         host: config.serverIP + ':' + config.serverPort,
         port: config.serverPort,
         pathname: '/' + req.mantra.mantraId + '/' + req.mantra.containerId + '/stop',
-        search: ''
-      }
+        search: '',
+      },
     });
   }
 };
-
 
 /**
  * Executes a container, then calls the parsing function to analyze the test output.
@@ -636,11 +627,10 @@ var handleStreamOption = function handleStreamOption (req, res, next) {
  * @param res
  * @param next
  */
-var executeAndAnalyzeTestContainer = function executeAndAnalyzeTestContainer (req, res, next) {
-
-  docker.attachAndRunContainer(req.mantra.containerId)
+var executeAndAnalyzeTestContainer = function executeAndAnalyzeTestContainer(req, res, next) {
+  docker
+    .attachAndRunContainer(req.mantra.containerId)
     .then(function (stdOutput) {
-
       // result payload with default values
       var resultPayload = {
         id: req.mantra.mantraId,
@@ -648,7 +638,7 @@ var executeAndAnalyzeTestContainer = function executeAndAnalyzeTestContainer (re
         compilationError: false,
         numOfTestsPassing: -1,
         numOfTestsFailing: -1,
-        stream: false
+        stream: false,
       };
 
       // parse the output to find if there was a compilation error; if not, how many test passed or failed
@@ -661,10 +651,9 @@ var executeAndAnalyzeTestContainer = function executeAndAnalyzeTestContainer (re
     })
     .catch(function (err) {
       logger.error(err);
-      res.status(500).json({msg: 'Error while trying to attach and run the container for the "test" action.'});
+      res.status(500).json({ msg: 'Error while trying to attach and run the container for the "test" action.' });
     });
 };
-
 
 /**
  * Middleware function that checks if the language is a dynamic language and has files in the request payload.
@@ -675,9 +664,14 @@ var executeAndAnalyzeTestContainer = function executeAndAnalyzeTestContainer (re
  * @param res response
  * @param next next
  */
-var handleDynamicLanguageNR = function handleDynamicLanguageNR (req, res, next) {
-  if (req.mantra && req.mantra.language && languages.isDynamicLanguage(req.mantra.language) && req.body && req.body.files) {
-
+var handleDynamicLanguageNR = function handleDynamicLanguageNR(req, res, next) {
+  if (
+    req.mantra &&
+    req.mantra.language &&
+    languages.isDynamicLanguage(req.mantra.language) &&
+    req.body &&
+    req.body.files
+  ) {
     // rewrite the action (which might be 'run' or 'compile') to be compile
     req.body.action = CONST.ACTION.COMPILE;
     // move the next route that handles the 'compile' command
@@ -686,7 +680,6 @@ var handleDynamicLanguageNR = function handleDynamicLanguageNR (req, res, next) 
     next();
   }
 };
-
 
 /**
  * Function that does nothing more then calling next('route');
@@ -697,7 +690,6 @@ var handleDynamicLanguageNR = function handleDynamicLanguageNR (req, res, next) 
 var newRoute = function nextRoute(req, res, next) {
   next('route');
 };
-
 
 module.exports = {
   createMantraReqObject: createMantraReqObject,
@@ -725,5 +717,5 @@ module.exports = {
   handleStreamOption: handleStreamOption,
   executeAndAnalyzeTestContainer: executeAndAnalyzeTestContainer,
   handleDynamicLanguageNR: handleDynamicLanguageNR,
-  nextRoute: newRoute
+  nextRoute: newRoute,
 };

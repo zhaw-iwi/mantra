@@ -13,12 +13,7 @@ var app = require('../../server/server.js'),
   utilTest = require('../helper/utilForTesting.js'),
   request = require('supertest');
 
-
-
-
-
 describe('languages/java-junit.js: testing getActionForCommand', function () {
-
   var payload = {
     language: 'Java-JUnit',
     config: {
@@ -26,26 +21,25 @@ describe('languages/java-junit.js: testing getActionForCommand', function () {
       ClassPath: '/usr/bin',
       DirectoryForClassFiles: './Root/bin',
       DirectoryForSourceFiles: './Root/src',
-      DirectoryForTestFiles: './Root/test' ,
-      DirectoryForTestSubmissionFiles: './Root/subTest'
+      DirectoryForTestFiles: './Root/test',
+      DirectoryForTestSubmissionFiles: './Root/subTest',
     },
     files: [
-      {filename: 'Root/src/Main.java', content: ''},
-      {filename: 'Root/src/Finder.java', content: ''},
-      {filename: 'Root/test/TestMain.java', content: ''}
-    ]
+      { filename: 'Root/src/Main.java', content: '' },
+      { filename: 'Root/src/Finder.java', content: '' },
+      { filename: 'Root/test/TestMain.java', content: '' },
+    ],
   };
 
-
-  it('Generates a correct compile command', function() {
+  it('Generates a correct compile command', function () {
     var cmd = languages.getCommandForCompileAction(payload.language, payload.config, payload.files);
-    cmd.should.equal('mkdir -p ./Root/bin;javac -cp "/usr/bin" -d "./Root/bin" ./Root/src/Main.java ./Root/src/Finder.java ./Root/test/TestMain.java && echo "Compilation successful"');
+    cmd.should.equal(
+      'mkdir -p ./Root/bin;javac -cp "/usr/bin" -d "./Root/bin" ./Root/src/Main.java ./Root/src/Finder.java ./Root/test/TestMain.java && echo "Compilation successful"',
+    );
   });
 
-
-  it('Generates a correct run command', function() {
+  it('Generates a correct run command', function () {
     var cmd = languages.getCommandForRunAction(payload.language, payload.config);
     cmd.should.equal('java -cp ./Root/bin Main');
   });
-
 });

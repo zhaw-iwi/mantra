@@ -6,14 +6,13 @@
  */
 
 module.exports = {
-
   // the actions supported by Mantra
   // Note: all actions are expected to be lowercase with preceding or trailing whitespaces.
   ACTION: {
     COMPILE: 'compile',
     RUN: 'run',
     COMPILE_AND_RUN: 'compileandrun',
-    TEST: 'test'
+    TEST: 'test',
   },
 
   LANGUAGE_NAME: {
@@ -21,6 +20,5 @@ module.exports = {
     JAVA_JUNIT: 'Java-JUnit',
     PYTHON: 'Python',
     PYTHON_UNIT_TEST: 'Python-UnitTest',
-  }
-
+  },
 };

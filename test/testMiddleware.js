@@ -9,7 +9,6 @@
  *
  */
 
-
 'use strict';
 
 var app = require('../server/server.js'),
@@ -19,30 +18,17 @@ var app = require('../server/server.js'),
   should = require('should'),
   config = require('../server/config/env/index');
 
-
 describe('middleware.js: testing invalid payloads', function () {
-
   var payload = {
     action: 'invalidAction',
-    language: 'invalidLanguage'
+    language: 'invalidLanguage',
   };
 
   it('Detects invalid actions', function (done) {
-
-    request(app)
-      .post('/')
-      .send(payload)
-      .expect('Content-Type', /json/)
-      .expect(400, done);
+    request(app).post('/').send(payload).expect('Content-Type', /json/).expect(400, done);
   });
 
-
   it('Detects invalid language', function (done) {
-
-    request(app)
-      .post('/')
-      .send(payload)
-      .expect('Content-Type', /json/)
-      .expect(400, done);
+    request(app).post('/').send(payload).expect('Content-Type', /json/).expect(400, done);
   });
 });

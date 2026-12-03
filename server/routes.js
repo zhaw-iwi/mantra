@@ -10,44 +10,83 @@
 
 'use strict';
 
-
 var mw = require('./middleware.js');
 
-
-module.exports = function(app) {
-
+module.exports = function (app) {
   // NOTE: why do we handle a dynamic language always as a compile action? Because we need to write the files to disk
 
-  app.post('/', mw.createMantraReqObject, mw.verifyAction, mw.verifyLanguage, mw.verifyConfig, mw.verifyFiles, mw.writeFilesToDisk, mw.setCookie, mw.getCmdForCompileAction, mw.createContainer, mw.handleStreamOption);
+  app.post(
+    '/',
+    mw.createMantraReqObject,
+    mw.verifyAction,
+    mw.verifyLanguage,
+    mw.verifyConfig,
+    mw.verifyFiles,
+    mw.writeFilesToDisk,
+    mw.setCookie,
+    mw.getCmdForCompileAction,
+    mw.createContainer,
+    mw.handleStreamOption,
+  );
 
   // here, we perform checks that are needed for both command "compile" and "run"
   app.post('/:mantraId', mw.createMantraReqObject, mw.verifyAction, mw.verifyLanguage, mw.verifyConfig, mw.nextRoute);
   // this sequence of middleware handles the "run" command
-  app.post('/:mantraId', mw.handleDynamicLanguageNR, mw.verifyActionIsRunElseNR, mw.verifyMantraId, mw.setCookie, mw.getCmdForRunAction, mw.createContainer, mw.handleStreamOption);
+  app.post(
+    '/:mantraId',
+    mw.handleDynamicLanguageNR,
+    mw.verifyActionIsRunElseNR,
+    mw.verifyMantraId,
+    mw.setCookie,
+    mw.getCmdForRunAction,
+    mw.createContainer,
+    mw.handleStreamOption,
+  );
   // this sequence of middleware handles the "compile" command
-  app.post('/:mantraId', mw.verifyActionIsCompileElseNR, mw.verifyFiles, mw.writeFilesToDisk, mw.setCookie, mw.getCmdForCompileAction, mw.createContainer, mw.handleStreamOption);
+  app.post(
+    '/:mantraId',
+    mw.verifyActionIsCompileElseNR,
+    mw.verifyFiles,
+    mw.writeFilesToDisk,
+    mw.setCookie,
+    mw.getCmdForCompileAction,
+    mw.createContainer,
+    mw.handleStreamOption,
+  );
   // this sequence of middleware handles the "compileAndRun" command
-  app.post('/:mantraId', mw.verifyActionIsCompileAndRunElseNR, mw.verifyFiles, mw.writeFilesToDisk, mw.setCookie, mw.getCmdForCompileAndRunAction, mw.createContainer, mw.handleStreamOption);
-
+  app.post(
+    '/:mantraId',
+    mw.verifyActionIsCompileAndRunElseNR,
+    mw.verifyFiles,
+    mw.writeFilesToDisk,
+    mw.setCookie,
+    mw.getCmdForCompileAndRunAction,
+    mw.createContainer,
+    mw.handleStreamOption,
+  );
 
   // this sequence of middleware handles "test" command
-  app.post('/:mantraId', mw.verifyActionIsTest, mw.verifyMantraId, mw.setCookie, mw.getCmdForTestAction, mw.createContainer, mw.handleStreamOption);
+  app.post(
+    '/:mantraId',
+    mw.verifyActionIsTest,
+    mw.verifyMantraId,
+    mw.setCookie,
+    mw.getCmdForTestAction,
+    mw.createContainer,
+    mw.handleStreamOption,
+  );
 
   // mw.executeAndAnalyzeTestContainer
-
 
   // routes to start and stop a container (using websockets)
   app.post('/:mantraId/:containerId/start', mw.createMantraReqObject, mw.verifyMantraId, mw.startContainer);
   app.post('/:mantraId/:containerId/stop', mw.stopContainer);
 
-
   // All other routes should redirect to the index.html
-  app.route('/*')
-    .all(function(req, res) {
-      res.status(404).json({msg: 'Requested resource does not exist.'});
-    });
+  app.route('/*').all(function (req, res) {
+    res.status(404).json({ msg: 'Requested resource does not exist.' });
+  });
 };
-
 
 /**
  * A somewhat longer explanation on how the / route works

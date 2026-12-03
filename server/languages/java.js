@@ -10,7 +10,6 @@ var util = require('../util.js'),
   CONST = require('../config/const.js');
 
 module.exports = {
-
   // name of the language
   name: CONST.LANGUAGE_NAME.JAVA,
 
@@ -49,20 +48,22 @@ module.exports = {
     isRequired: true,
 
     expectedProperties: [
-      "MainFileForCompilation", // TODO: this is obsolete, as we compile all files (weather referenced or not from Main)
-      "MainClassForRunning"
-    ]
+      'MainFileForCompilation', // TODO: this is obsolete, as we compile all files (weather referenced or not from Main)
+      'MainClassForRunning',
+    ],
   },
-
 
   /**
    * Function returns the command to run a project of this language.
    * @param {object} aCodeboardConfig the codeboardConfig object
    */
   getCommandForRunAction: function (aCodeboardConfig) {
-
     if (undefined !== aCodeboardConfig.ExternalLibraries && aCodeboardConfig.ExternalLibraries.length > 0) {
-      var cmd = 'java -cp "./Root:' + util.getListOfExternalLibraries(aCodeboardConfig.ExternalLibraries, this.externalLibraryExtension) + '" ' + aCodeboardConfig.MainClassForRunning;
+      var cmd =
+        'java -cp "./Root:' +
+        util.getListOfExternalLibraries(aCodeboardConfig.ExternalLibraries, this.externalLibraryExtension) +
+        '" ' +
+        aCodeboardConfig.MainClassForRunning;
     } else {
       var cmd = 'java -cp ./Root ' + aCodeboardConfig.MainClassForRunning;
     }
@@ -70,18 +71,21 @@ module.exports = {
     return cmd;
   },
 
-
   /**
    * Function returns the command to compile a project of this language.
    * @param {file[]} aFiles array of source files
    * @param {object} aCodeboardConfig the codeboardConfig object
    */
   getCommandForCompileAction: function (aFiles, aCodeboardConfig) {
-
     var listOfFilenames = util.getListOfFilenames(aFiles, this.filenameExtension);
 
     if (undefined !== aCodeboardConfig.ExternalLibraries && aCodeboardConfig.ExternalLibraries.length > 0) {
-      var compileCmd = 'javac -cp "' + util.getListOfExternalLibraries(aCodeboardConfig.ExternalLibraries, this.externalLibraryExtension) + '" ' + listOfFilenames + ' && echo "Compilation successful"';
+      var compileCmd =
+        'javac -cp "' +
+        util.getListOfExternalLibraries(aCodeboardConfig.ExternalLibraries, this.externalLibraryExtension) +
+        '" ' +
+        listOfFilenames +
+        ' && echo "Compilation successful"';
     } else {
       var compileCmd = 'javac ' + listOfFilenames + ' && echo "Compilation successful"';
     }
@@ -97,7 +101,10 @@ module.exports = {
    * @returns {string}
    */
   getCommandForCompileAndRunAction: function (aFiles, aCodeboardConfig) {
-    var compileCmd = this.getCommandForCompileAction(aFiles, aCodeboardConfig) + " && " + this.getCommandForRunAction(aCodeboardConfig);
+    var compileCmd =
+      this.getCommandForCompileAction(aFiles, aCodeboardConfig) +
+      ' && ' +
+      this.getCommandForRunAction(aCodeboardConfig);
     return compileCmd;
   },
 
@@ -108,10 +115,9 @@ module.exports = {
    * @returns {string}
    */
   getCommandForTestAction: function (aFiles, aCodeboardConfig) {
-    var cmd = 'java -cp ./Root ' + aCodeboardConfig.MainClassForRunning  + '< ./Root/Stdin.txt';
+    var cmd = 'java -cp ./Root ' + aCodeboardConfig.MainClassForRunning + '< ./Root/Stdin.txt';
     return cmd;
   },
-
 
   /**
    * Function takes a compiler output as argument and returns "true" if that output
@@ -123,10 +129,14 @@ module.exports = {
   hasCompilationErrors: function (aCompilerOutput) {
     var hasErrors = true;
 
-    if (aCompilerOutput === '' || aCompilerOutput === '\n' || aCompilerOutput.indexOf("Compilation successful") !== -1 ) {
+    if (
+      aCompilerOutput === '' ||
+      aCompilerOutput === '\n' ||
+      aCompilerOutput.indexOf('Compilation successful') !== -1
+    ) {
       hasErrors = false;
     }
 
     return hasErrors;
-  }
+  },
 };
