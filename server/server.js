@@ -2,99 +2,43 @@
  * Main server file.
  *
  * Created by hce on 08/07/15.
- *
  */
 
 'use strict';
 
-// Set default node environment to development
-process.env.NODE_ENV = process.env.NODE_ENV || 'development';
+const http = require('http');
+const express = require('express');
+const httpProxy = require('http-proxy');
+const config = require('./config/config.js');
+const routes = require('./routes.js');
+const { logError } = require('./logger.js');
 
-var express = require('express'),
-  config = require('./config/env'),
-  logger = require('winston'),
-  bodyParser = require('body-parser'),
-  httpProxy = require('http-proxy'),
-  docker = require('./docker/docker.js');
+const app = express();
+// tests and submissions send every file twice
+app.use(express.json({ limit: '50mb' }));
+routes(app);
 
-// Setup express app
-var app = express();
-app.use(bodyParser.json());
+const server = http.createServer(app);
 
-// Initialize the Winston logger level.
-var initLogger = function () {
-  // Winston supported levels: silly, input, verbose, prompt, debug, info, data, help, warn, error
-  // (Levels from winston cli-config.js)
-
-  logger.remove(logger.transports.Console);
-  logger.add(logger.transports.Console, {
-    // timestamp can simply be true, or a function that returns a string
-    timestamp: true,
-    colorize: true,
-  });
-  switch (process.env.NODE_ENV) {
-    case 'development':
-      logger.level = 'debug';
-      break;
-    case 'test':
-      logger.level = 'warn';
-      break;
-    case 'production':
-      logger.level = 'info';
-      break;
-    default:
-      logger.level = 'info';
-  }
-};
-
-// Initialize the logger
-initLogger();
-
-// Create the server using app
-var server = require('http').createServer(app);
-// inject the routes into the app
-require('./routes')(app);
-
-// Create a proxy server that redirects WebSocket request directly to the Docker daemon.
-var dockerProxy = httpProxy.createProxyServer({
-  target: 'ws://' + config.docker.hostIP + ':' + config.docker.hostPort,
-});
+// streams of the containers go straight to Docker
+const dockerProxy = httpProxy.createProxyServer({ target: `ws://${config.docker.hostIP}:${config.docker.hostPort}` });
+dockerProxy.on('error', (err) => logError('Docker proxy', err));
 
 // Only the output streams of containers, never other Docker API paths
 const streamPath = /^\/containers\/[0-9a-f]{64}\/attach\/ws$/;
 
-// Intercept upgrade events (from http to WS) and forward the to docker daemon
-server.on('upgrade', function (req, socket, head) {
+server.on('upgrade', (req, socket, head) => {
   if (!streamPath.test(req.url.split('?')[0])) {
-    logger.warn('Rejected WebSocket upgrade for ' + req.url);
+    logError('Rejected WebSocket upgrade', req.url);
     socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
     return;
   }
-
-  logger.debug('Proxy server received "Upgrade Event"; Forwarding request to Docker WS.');
   dockerProxy.ws(req, socket, head);
 });
 
-// listen for errors thrown by the dockerProxy
-dockerProxy.on('error', function (err) {
-  logger.error('dockerProxy threw error: ');
-  logger.error(err);
+server.listen(config.serverPort, config.listenHost, () => {
+  const { address, port } = server.address();
+  console.log(`Mantra listening on ${address}:${port} (${config.env})`);
 });
 
-// Enable the Docker event stream watchdog; in our case: remove a container on its "died" event
-if (config.monitor.removeDeadContainers) {
-  docker.monitorEvents(1, 10, docker.removeContainer);
-}
-
-// Enable the monitoring of max number of processes per container
-if (config.monitor.maxNumOfProcesses) {
-  docker.monitorNProcPerContainer(config.monitor.maxNumOfProcessesInterval, config.monitor.maxNumOfProcessesLimit);
-}
-
-// Start server
-server.listen(config.serverPort, config.listenHost, function () {
-  logger.info('Mantra server listening on port %d, running in %s mode', config.serverPort, app.get('env'));
-});
-
-// Expose app
-module.exports = app;
+module.exports = server;
