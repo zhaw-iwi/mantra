@@ -6,137 +6,72 @@
 
 'use strict';
 
-var util = require('../util.js'),
-  CONST = require('../config/const.js');
+const util = require('../util.js');
+
+const filenameExtension = '.java';
+const externalLibraryExtension = '.jar';
+
+// jar files of codeboard.json's ExternalLibraries, separated by ":"
+const getLibraries = (codeboardConfig) =>
+  Array.isArray(codeboardConfig.ExternalLibraries)
+    ? util.getListOfExternalLibraries(codeboardConfig.ExternalLibraries, externalLibraryExtension)
+    : '';
+
+/**
+ * Returns the command to run the project.
+ * @param {Object} codeboardConfig
+ * @returns {string}
+ */
+const getCommandForRunAction = (codeboardConfig) => {
+  const libraries = getLibraries(codeboardConfig);
+  if (libraries) return `java -cp "./Root:${libraries}" ${codeboardConfig.MainClassForRunning}`;
+  return `java -cp ./Root ${codeboardConfig.MainClassForRunning}`;
+};
+
+/**
+ * Returns the command to compile the project.
+ * @param {Object} codeboardConfig
+ * @param {{filename: string}[]} files
+ * @returns {string}
+ */
+const getCommandForCompileAction = (codeboardConfig, files) => {
+  const filenames = util.getListOfFilenames(files, filenameExtension);
+  const libraries = getLibraries(codeboardConfig);
+  if (libraries) return `javac -cp "${libraries}" ${filenames} && echo "Compilation successful"`;
+  return `javac ${filenames} && echo "Compilation successful"`;
+};
+
+/**
+ * Returns true if the compiler output shows errors.
+ * @param {string} compilerOutput
+ * @returns {boolean}
+ */
+const hasCompilationErrors = (compilerOutput) => {
+  const isSuccess =
+    compilerOutput === '' || compilerOutput === '\n' || compilerOutput.includes('Compilation successful');
+  return !isSuccess;
+};
 
 module.exports = {
-  // name of the language
-  name: CONST.LANGUAGE_NAME.JAVA,
+  name: 'Java',
 
-  // file extension of the source files
-  filenameExtension: '.java',
-
-  // external library extension of the source files
-  externalLibraryExtension: '.jar',
-
-  // is this a static or dynamic language? e.g. Python is dynamic
+  // dynamic languages (e.g. Python) run when they compile
   isDynamicLanguage: false,
 
-  // does the language come with supports for (unit) tests?
-  isLanguageWithTestSupport: false,
-
-  // name of the docker image that is used to execute "compile" or "run" for this language
+  // docker image for compile and run
   dockerImage: 'cobo/java',
 
-  // timeout settings that will apply to all containers of this language
+  // timeouts (seconds) of the containers
   timeoutSettings: {
-    // time (sec) that's the maximum allowed CPU usage time
+    // CPU time
     cpu: 12,
-    // time (sec) that's the maximum allowed session time, i.e. the time before a running container is terminated
-    session: 900, // 15 minutes
-    // time (sec) that's the maximum allowed session time in case a session is NOT a WS streaming session (i.e. no user input)
-    // Note that the timeoutCPU still applies
+    // session with stream (user input)
+    session: 900,
+    // session without stream
     sessionNoStream: 30,
   },
 
-  // path of the working directory relative to the folder with the mantraId (used when we need to move into "/Root")
-  // e.g. value "Root" would allow us to construct /tmp/projects/mantraId/ + ./Root
-  dockerWorkingDirRel: '',
-
-  // is a codeboard configuration file (e.g. codeboard.json) required and (if yes) which properties must it provide
-  codeboardConfig: {
-    isRequired: true,
-
-    expectedProperties: [
-      'MainFileForCompilation', // TODO: this is obsolete, as we compile all files (weather referenced or not from Main)
-      'MainClassForRunning',
-    ],
-  },
-
-  /**
-   * Function returns the command to run a project of this language.
-   * @param {object} aCodeboardConfig the codeboardConfig object
-   */
-  getCommandForRunAction: function (aCodeboardConfig) {
-    if (undefined !== aCodeboardConfig.ExternalLibraries && aCodeboardConfig.ExternalLibraries.length > 0) {
-      var cmd =
-        'java -cp "./Root:' +
-        util.getListOfExternalLibraries(aCodeboardConfig.ExternalLibraries, this.externalLibraryExtension) +
-        '" ' +
-        aCodeboardConfig.MainClassForRunning;
-    } else {
-      var cmd = 'java -cp ./Root ' + aCodeboardConfig.MainClassForRunning;
-    }
-
-    return cmd;
-  },
-
-  /**
-   * Function returns the command to compile a project of this language.
-   * @param {file[]} aFiles array of source files
-   * @param {object} aCodeboardConfig the codeboardConfig object
-   */
-  getCommandForCompileAction: function (aFiles, aCodeboardConfig) {
-    var listOfFilenames = util.getListOfFilenames(aFiles, this.filenameExtension);
-
-    if (undefined !== aCodeboardConfig.ExternalLibraries && aCodeboardConfig.ExternalLibraries.length > 0) {
-      var compileCmd =
-        'javac -cp "' +
-        util.getListOfExternalLibraries(aCodeboardConfig.ExternalLibraries, this.externalLibraryExtension) +
-        '" ' +
-        listOfFilenames +
-        ' && echo "Compilation successful"';
-    } else {
-      var compileCmd = 'javac ' + listOfFilenames + ' && echo "Compilation successful"';
-    }
-
-    return compileCmd;
-  },
-
-  /**
-   * Function to compile and run code at the same time
-   * @author Janick Michot
-   * @param aFiles
-   * @param aCodeboardConfig
-   * @returns {string}
-   */
-  getCommandForCompileAndRunAction: function (aFiles, aCodeboardConfig) {
-    var compileCmd =
-      this.getCommandForCompileAction(aFiles, aCodeboardConfig) +
-      ' && ' +
-      this.getCommandForRunAction(aCodeboardConfig);
-    return compileCmd;
-  },
-
-  /**
-   * Function to test a project.
-   * @param aFiles
-   * @param aCodeboardConfig
-   * @returns {string}
-   */
-  getCommandForTestAction: function (aFiles, aCodeboardConfig) {
-    var cmd = 'java -cp ./Root ' + aCodeboardConfig.MainClassForRunning + '< ./Root/Stdin.txt';
-    return cmd;
-  },
-
-  /**
-   * Function takes a compiler output as argument and returns "true" if that output
-   * implies that the compilation had one or more errors.
-   * By default (e.g. for dynamic languages) this function should return false.
-   * @param {string} aCompilerOutput  the output generated by the compiler
-   * @returns {boolean} true is "aCompilerOutput" represents compilation errors (by default false)
-   */
-  hasCompilationErrors: function (aCompilerOutput) {
-    var hasErrors = true;
-
-    if (
-      aCompilerOutput === '' ||
-      aCompilerOutput === '\n' ||
-      aCompilerOutput.indexOf('Compilation successful') !== -1
-    ) {
-      hasErrors = false;
-    }
-
-    return hasErrors;
-  },
+  getCommandForRunAction,
+  getCommandForCompileAction,
+  hasCompilationErrors,
 };
