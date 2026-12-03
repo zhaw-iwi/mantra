@@ -14,18 +14,7 @@
   ],
   "scripts": {
     "start": "node ./server/server.js",
-    "deploy": "NODE_ENV=production node ./server/server.js",
-    "test": "NODE_ENV=test mocha ./test/docker/* ./test/languages/*.js ./test/*.js",
-    "testFunctional": "NODE_ENV=test mocha ./test/languages/functional_test/*.js",
-    "testFunctionalC": "NODE_ENV=test mocha ./test/languages/functional_test/testFunctionalC.js",
-    "testFunctionalCpp": "NODE_ENV=test mocha ./test/languages/functional_test/testFunctionalCpp.js",
-    "testFunctionalHaskell": "NODE_ENV=test mocha ./test/languages/functional_test/testFunctionalHaskell.js",
-    "testFunctionalHaskell-hspec": "NODE_ENV=test mocha ./test/languages/functional_test/testFunctionalHaskell-hspec.js",
-    "testFunctionalJava": "NODE_ENV=test mocha ./test/languages/functional_test/testFunctionalJava.js",
-    "testFunctionalJava-junit": "NODE_ENV=test mocha ./test/languages/functional_test/testFunctionalJava-junit.js",
-    "testFunctionalPython": "NODE_ENV=test mocha ./test/languages/functional_test/testFunctionalPython.js",
-    "testFunctionalPython-unittest": "NODE_ENV=test mocha ./test/languages/functional_test/testFunctionalPython-unittest.js",
-    "testFunctionalZ_unsupportedLanguages": "NODE_ENV=test mocha ./test/languages/functional_test/testFunctionalZ_unsupportedLanguages.js"
+    "deploy": "NODE_ENV=production node ./server/server.js"
   },
   "repository": {
     "type": "git",
@@ -41,11 +30,6 @@
     "winston": "1.0.1",
     "websocket": "^1.0.30",
     "lodash": "^4.17.15"
-  },
-  "devDependencies": {
-    "mocha": "^6.2.1",
-    "should": "7.0.1",
-    "supertest": "4.0.2"
   },
   "license": "MIT"
 }

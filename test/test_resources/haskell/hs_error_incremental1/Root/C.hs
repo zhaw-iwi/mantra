@@ -1,1 +1,0 @@
-module C (bar) where bar = do putStrLn "Hello C"

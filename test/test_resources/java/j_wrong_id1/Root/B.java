@@ -1,1 +1,0 @@
-public class B { public B() {C c = new C(); System.out.println("Hello B"); }}
